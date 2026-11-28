@@ -1,0 +1,28 @@
+src/lib/treasury/treasury.svelte.js
+  s_30776444eca36b::t_5592104f778df1 38-45,115-118,120-138,140-146,158-159,162,170,187
+tests/e2e/comi-tercer-temps.spec.js
+  s_30776444eca36b::t_b0ea1c0b1a941a 284-291
+src/lib/i18n/ca.js
+  s_30776444eca36b::t_5592104f778df1 831-832
+src/lib/i18n/es.js
+  s_30776444eca36b::t_5592104f778df1 832-833
+tests/e2e/tesoreria.spec.js
+  s_30776444eca36b::t_b0ea1c0b1a941a 186,219-228,233-299
+  s_30776444eca36b::t_04b99507ff626b 300
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d323eee5c8af026975ca65dc83498336d264bb99",
+  "prompts": {},
+  "sessions": {
+    "s_30776444eca36b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "362721c7-0d46-4d47-83b5-fae5b7477ab2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Laia MP <laiamogasp@gmail.com>"
+    }
+  }
+}
