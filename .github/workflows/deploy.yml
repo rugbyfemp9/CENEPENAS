@@ -1,5 +1,11 @@
-# Publica la web en GitHub Pages cada vez que se actualiza main.
-# Requisito (una sola vez): Settings → Pages → Source: "GitHub Actions".
+# Cada vez que se actualiza main: aplica las migraciones nuevas de supabase/migrations a
+# la base de datos y, después, publica la web en GitHub Pages. Va en este orden porque
+# la web nueva puede necesitar las columnas nuevas; si la migración falla, la web no se
+# publica.
+# Requisitos (una sola vez):
+#   - Settings → Pages → Source: "GitHub Actions".
+#   - Settings → Secrets and variables → Actions → secreto SUPABASE_ACCESS_TOKEN (un
+#     token de supabase.com → Account → Access Tokens, de la cuenta del proyecto).
 name: Deploy
 
 on:
@@ -17,7 +23,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # supabase db push solo aplica las migraciones que aún no constan en la base de datos
+  # (tabla supabase_migrations.schema_migrations); si no hay ninguna, no hace nada.
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_PROJECT_REF: tpbuxspqibwitqzstdcz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+      - run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+      - run: supabase db push --linked --yes
+
   build:
+    needs: migrate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
