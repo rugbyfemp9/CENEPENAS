@@ -1,0 +1,30 @@
+src/features/tercer-tiempo/auto-fines.js
+  s_3292f5d305e1dd::t_684fc77af1edb8 28
+src/features/tercer-tiempo/tercer-tiempo.svelte.js
+  s_3292f5d305e1dd::t_684fc77af1edb8 48-49,85
+tests/e2e/fixtures/seed.js
+  s_3292f5d305e1dd::t_aa3b7cce939db1 374-375,377-378
+src/features/tercer-tiempo/food.svelte.js
+  s_3292f5d305e1dd::t_684fc77af1edb8 7-11,18,33-34,42-69,72-74,76,83-87,98,107-109,112,150,179-180,184,227-229,243,251,255-257
+tests/e2e/tercer-tiempo.spec.js
+  s_3292f5d305e1dd::t_96c04b515244c3 15-16,273,493,757-822
+  s_3292f5d305e1dd::t_050bc2c6d89337 274,549
+supabase/migrations/20261128140000_third_time_food_match.sql
+  s_3292f5d305e1dd::t_eff6ceaa89d84e 1-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d2065b132252c0c7d1f0411570ecaf77b7853440",
+  "prompts": {},
+  "sessions": {
+    "s_3292f5d305e1dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f50853a-d851-46cb-90f4-335402b741ce",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Laia MP <laiamogasp@gmail.com>"
+    }
+  }
+}
