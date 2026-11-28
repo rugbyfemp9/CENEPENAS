@@ -18,7 +18,7 @@ import { t, translate } from '../../lib/i18n.svelte.js';
 import { refresh as refreshGym } from '../gym/gym.svelte.js';
 import { refreshFantasyMatchesAndUI } from '../fantasy/fantasy.svelte.js';
 import { finesState, renderFinesTable } from '../multas/multas.svelte.js';
-import { renderProfile } from '../perfil/perfil.svelte.js';
+import { renderProfile, refreshPermissionsEverywhere } from '../perfil/perfil.svelte.js';
 import { renderRollCallList } from '../partidos/rollcall.svelte.js';
 import { findRosterMatchForReportPlayer } from '../actas/actas.svelte.js';
 import { thirdTimeGroups } from '../tercer-tiempo/groups.js';
@@ -76,14 +76,14 @@ export async function loadPlantilla() {
   }
 
   writeCache('profiles', data);
-  applyPlantillaRows(data);
+  applyPlantillaRows(data, { fresh: true });
 }
 
 // Procesa las filas de "profiles" (vengan de la caché o recién traídas de Supabase)
 // y actualiza roster/thirdTimeGroups y todo lo que depende de ellos. Separado de
 // loadPlantilla() para poder pintar primero con la copia en caché y luego repetir
 // exactamente lo mismo en cuanto llega la versión fresca de la red.
-function applyPlantillaRows(data) {
+function applyPlantillaRows(data, { fresh = false } = {}) {
   plantillaData = data || [];
   if (!plantillaData.length) {
     plantilla.grid = { key: 'plantilla.noMembers', colspan: 6 };
@@ -103,6 +103,12 @@ function applyPlantillaRows(data) {
     const groupPlayerId = esYo ? 'me' : p.id;
 
     if (esYo) {
+      // Tu propia fila puede haberla cambiado otra persona (una admin, desde Jugadoras)
+      // o tú misma desde otro dispositivo: se copia a "Mi perfil" y al roster para que
+      // los permisos y la próxima edición del perfil partan de lo guardado, y no
+      // escriban encima los valores del inicio de sesión. Solo con datos recién
+      // traídos de Supabase: la copia en caché puede ser anterior a tu último cambio.
+      if (fresh) applyOwnProfileRow(p);
       rosterById['me'].avatarUrl = p.avatar_url || myProfile.avatarUrl || '';
       // Así, si cambias la foto de perfil desde otra sesión/dispositivo, también se
       // actualiza aquí en cuanto llega el cambio en tiempo real.
@@ -140,10 +146,30 @@ function applyPlantillaRows(data) {
   // fresco, para que un cambio de foto de perfil llegue en directo sin recargar. Cada
   // función se protege sola si la vista correspondiente no está abierta ahora mismo.
   renderProfile();
+  // El rol y la comisión propios pueden haber cambiado (ver applyOwnProfileRow).
+  if (fresh) refreshPermissionsEverywhere();
   refreshGym(); // asistencia de hoy y ranking del Gym
   renderRollCallList();
   renderEventDetail();
   renderFinesTable();
+}
+
+// Copia tu fila de "profiles" sobre myProfile y rosterById.me (los mismos campos que
+// rellena el inicio de sesión, src/shell/auth.svelte.js). La foto se trata aparte.
+function applyOwnProfileRow(p) {
+  myProfile.name = [p.nombre, p.apellido].filter(Boolean).join(' ') || p.mote || 'Tu nombre';
+  myProfile.mote = p.mote || '';
+  myProfile.phone = p.telefono || '';
+  myProfile.birthdate = p.fecha_nacimiento || '';
+  myProfile.comision = p.comision || '';
+  myProfile.rango = p.rango || '';
+  myProfile.posicion = p.posicion || '';
+  myProfile.rol = p.rol || '';
+  myProfile.licencia = p.licencia || '';
+  Object.assign(rosterById['me'], {
+    name: myProfile.name, mote: myProfile.mote, comision: myProfile.comision, rango: myProfile.rango,
+    posicion: myProfile.posicion, rol: myProfile.rol, licencia: myProfile.licencia, birthdate: myProfile.birthdate,
+  });
 }
 
 // Cualquier alta, baja o cambio de un perfil (nombre, mote, rango, y sobre todo la

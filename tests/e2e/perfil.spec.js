@@ -604,6 +604,73 @@ test('admin edits another player from Jugadoras; the admin\'s own profile is unt
   expect(relevantErrors(errors)).toEqual([]);
 });
 
+test('a change to the own row (by an admin) reaches Mi perfil and the permissions on reload, and the next own edit keeps it', async ({ page }) => {
+  const { backend, errors } = await openProfile(page);
+  await goToSection(page, 'comi-tesoreria');
+  await expect(page.locator('#treasury-add-btn')).toBeHidden();
+
+  // An admin moves Juls to Comi Tesoreria while Juls has the app open. The roster
+  // reloads (realtime `profiles` change, or the refresh button of Jugadoras).
+  backend.db.profiles.find((p) => p.id === IDS.player).comision = 'Comi Tesoreria';
+  await goToSection(page, 'plantilla');
+  await page.locator('#sec-plantilla').getByRole('button', { name: 'Actualizar' }).click();
+  await expect(plantillaRow(page, 'Juls').locator('td').nth(5)).toHaveText('Comi Tesoreria');
+
+  // Her treasury button appears without reloading the page.
+  await goToSection(page, 'comi-tesoreria');
+  await expect(page.locator('#treasury-add-btn')).toBeVisible();
+
+  await goToSection(page, 'perfil');
+  await expect(page.locator('.profile-info-table tr:visible td:last-child').nth(3)).toHaveText('Comi Tesoreria');
+  await openEditModal(page);
+  await expect(page.locator('#profile-comision-input')).toHaveValue('Comi Tesoreria');
+  await page.locator('#profile-phone-input').fill('600999999');
+  await modal(page).getByRole('button', { name: 'Guardar' }).click();
+  await expect(modal(page)).not.toHaveClass(/active/);
+
+  // The save does not write the old commission back.
+  expect(restWrites(backend)).toEqual([{
+    kind: 'rest', method: 'UPDATE', table: 'profiles', filters: [['id', `eq.${IDS.player}`]],
+    body: {
+      nombre: 'Júlia', apellido: 'Serra', mote: 'Juls', telefono: '600999999', fecha_nacimiento: '1998-04-12',
+      comision: 'Comi Tesoreria', rango: 'veterana', posicion: '3/4', rol: 'jugadora', licencia: 'CAT-10234',
+    },
+  }]);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+test('admin edits her own row from Jugadoras: Mi perfil follows and her next own edit keeps it', async ({ page }) => {
+  const { backend, errors } = await setupApp(page, { user: USERS.admin });
+  await openApp(page);
+  await goToSection(page, 'plantilla');
+  await plantillaRow(page, 'Montse').getByRole('button', { name: 'Editar' }).click();
+  await expect(modal(page)).toHaveClass(/active/);
+  await page.locator('#profile-mote-input').fill('Montsita');
+  await page.locator('#profile-comision-input').selectOption('Comi Xarxes');
+  await modal(page).getByRole('button', { name: 'Guardar' }).click();
+  await expect(modal(page)).not.toHaveClass(/active/);
+
+  await goToSection(page, 'perfil');
+  await expect(page.locator('#profile-mote-role-display')).toHaveText('Montsita · admin');
+  await expect(page.locator('.profile-info-table tr:visible td:last-child').nth(3)).toHaveText('Comi Xarxes');
+
+  // Her next edit from Mi perfil starts from the new values and does not undo them.
+  await openEditModal(page);
+  await expect(page.locator('#profile-mote-input')).toHaveValue('Montsita');
+  await expect(page.locator('#profile-comision-input')).toHaveValue('Comi Xarxes');
+  await page.locator('#profile-phone-input').fill('600999999');
+  await modal(page).getByRole('button', { name: 'Guardar' }).click();
+  await expect(modal(page)).not.toHaveClass(/active/);
+
+  const writes = restWrites(backend);
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toMatchObject({
+    method: 'UPDATE', table: 'profiles', filters: [['id', `eq.${IDS.admin}`]],
+    body: { mote: 'Montsita', comision: 'Comi Xarxes', telefono: '600999999', rol: 'admin' },
+  });
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
 test('admin turns a staff member into a player: player fields appear and are saved', async ({ page }) => {
   const { backend, errors } = await setupApp(page, { user: USERS.admin });
   await openApp(page);
