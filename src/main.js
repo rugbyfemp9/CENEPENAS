@@ -49,6 +49,7 @@ import * as actas from './features/actas/index.js';
 import * as tullidas from './features/tullidas/index.js';
 import * as tercerTiempo from './features/tercer-tiempo/index.js';
 import * as asistencia from './features/asistencia/index.js';
+import * as reportar from './features/reportar/index.js';
 import { initEvents } from './features/asistencia/events.js';
 import { renderEventList, toggleAttAddButtonVisibility } from './features/asistencia/asistencia.svelte.js';
 import { renderNextMatchBanner } from './features/partidos/partidos.svelte.js';
@@ -69,7 +70,7 @@ window.setSection = setSection;
 
 mountAt(App, 'app');
 
-for (const feature of [galeria, test, liga, avisos, tricount, tesoreria, comiTercerTemps, gym, fantasy, jugadas, multas, jugadoras, perfil, wellness, partidos, actas, tullidas, tercerTiempo, asistencia]) feature.install();
+for (const feature of [galeria, test, liga, avisos, tricount, tesoreria, comiTercerTemps, gym, fantasy, jugadas, multas, jugadoras, perfil, wellness, partidos, actas, tullidas, tercerTiempo, asistencia, reportar]) feature.install();
 
 refreshSession();
 

@@ -145,6 +145,10 @@ export class FakeSupabase {
     this.now = now;
     this.mutations = [];
     this.idCounter = 1;
+    // Edge Functions: what the app sent to each one, and what each one answers
+    // ({ status, body }; by default 200 and {}).
+    this.functionCalls = [];
+    this.functionResponses = {};
   }
 
   table(name) {
@@ -175,8 +179,13 @@ export class FakeSupabase {
       if (path.startsWith('/auth/v1/')) return this.auth(route, req, url);
       if (path.startsWith('/storage/v1/')) return this.storage(route, req, url);
       if (path.startsWith('/functions/v1/')) {
-        this.mutations.push({ kind: 'function', name: path.split('/')[3] });
-        return this.json(route, {});
+        const name = path.split('/')[3];
+        this.mutations.push({ kind: 'function', name });
+        let body = null;
+        try { body = req.postDataJSON(); } catch { /* no JSON body */ }
+        this.functionCalls.push({ name, body, authorization: req.headers().authorization || null });
+        const answer = this.functionResponses[name] || { status: 200, body: {} };
+        return this.json(route, answer.body, answer.status);
       }
       return this.json(route, {});
     } catch (e) {

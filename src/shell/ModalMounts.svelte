@@ -30,6 +30,9 @@
 <!-- MODAL: AÑADIR AVISO -->
 <div data-mount="add-notice-modal"></div>
 
+<!-- MODAL: REPORTAR UN PROBLEMA (src/features/reportar/) -->
+<div data-mount="report-problem-modal"></div>
+
 <!-- MODAL: REGISTRAR MARCA (1RM) -->
 <div data-mount="gym-rm-modal"></div>
 

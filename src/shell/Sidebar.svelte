@@ -6,6 +6,7 @@
   import { setLang } from '../lib/i18n.svelte.js';
   import { nav, setSection } from './navigation.svelte.js';
   import { visibility } from './visibility.svelte.js';
+  import { openReportModal } from '../features/reportar/reportar.svelte.js';
 </script>
 
 <aside class="sidebar">
@@ -77,6 +78,10 @@
     <button class:active={nav.sidebarTab === 'perfil'} data-section="perfil" onclick={() => setSection('perfil')}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
       <span>{t('nav.perfil')}</span>
+    </button>
+    <button type="button" id="sidebar-report" onclick={openReportModal}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/><path d="M12 7v4M12 14h.01"/></svg>
+      <span>{t('report.button')}</span>
     </button>
   </nav>
   <div class="footer-note">{t('footer.season')}</div>
