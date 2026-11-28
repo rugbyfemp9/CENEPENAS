@@ -4,14 +4,18 @@
 //
 // Los platos no son reactivos: igual que antes, la rejilla guarda una "foto" de lo que
 // tiene que mostrar cada vez que se pinta (renderThirdTimeFood()).
-// NOTA: la lista de comida no va ligada a ningún partido (se ve igual en todos).
+//
+// Cada partido tiene su propia lista (columna match_id): la rejilla del detalle enseña
+// la del partido que se está viendo, y la del partido siguiente empieza vacía. Los
+// platos guardados antes de existir match_id se reparten por fecha: cuentan para el
+// primer partido en casa de ese día o posterior (ver foodMatchId()).
 import { supabase } from '../../lib/supabase.js';
 import { auth, toRemotePlayerId } from '../../lib/session.svelte.js';
 import { currentUserId, roster, rosterById } from '../../lib/roster.js';
 import { displayName } from '../../lib/names.js';
 import { attEventIso, todayLocalIso } from '../../lib/dates.js';
 import { t } from '../../lib/i18n.svelte.js';
-import { thirdTimeCurrentMatch } from './groups.js';
+import { thirdTimeCurrentMatch, thirdTimeActiveMatch, thirdTimeMatches } from './groups.js';
 import { checkThirdTimeAutoFines } from './auto-fines.js';
 import { canManageThirdTimeFood } from '../../lib/permissions.js';
 
@@ -26,8 +30,8 @@ export const foodCategories = [
   { key: 'dulce', label: 'Dulce', limit: 3, emoji: '🍰' },
   { key: 'otros', label: 'Otros', limit: 3, emoji: '🍽️' },
 ];
-const thirdTimeFood = {};
-foodCategories.forEach((c) => { thirdTimeFood[c.key] = []; });
+// Todos los platos de todos los partidos, en orden de creación.
+let foodEntries = [];
 
 // Cada entrada de comida se guarda en la tabla "third_time_food" de Supabase (igual
 // que multas y cambios de turno), para que apuntarse, marcar traído/no traído o
@@ -35,17 +39,50 @@ foodCategories.forEach((c) => { thirdTimeFood[c.key] = []; });
 function foodRowToLocal(row) {
   const authUserId = auth.userId;
   const toLocalId = (id) => (id && id === authUserId ? 'me' : id);
-  return { id: row.id, category: row.category, detail: row.detail, playerId: toLocalId(row.player_id), status: row.status || null };
+  return {
+    id: row.id, category: row.category, detail: row.detail, playerId: toLocalId(row.player_id),
+    status: row.status || null, matchId: row.match_id || null, createdAt: row.created_at || null,
+  };
 }
 
-// Busca si una jugadora ya se ha apuntado a algo (en cualquier categoría) y qué es
-export function findFoodEntryForPlayer(playerId) {
+function localIsoOf(timestamp) {
+  const d = new Date(timestamp);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Partido al que pertenece un plato. Los antiguos (sin match_id) son del primer partido
+// en casa del día en que se apuntaron o posterior: uno apuntado después del último
+// partido es del siguiente, y uno de antes de un partido ya jugado se queda en ese.
+// Se calcula al pintar (y no al cargar) porque los partidos pueden llegar después.
+export function foodMatchId(entry) {
+  if (entry.matchId) return entry.matchId;
+  const matches = thirdTimeMatches();
+  if (!matches.length) return null;
+  const day = entry.createdAt ? localIsoOf(entry.createdAt) : todayLocalIso();
+  const match = matches.find((m) => attEventIso(m) >= day) || matches[matches.length - 1];
+  return match.id;
+}
+
+// Los platos de un partido en una categoría, en orden de creación.
+function entriesFor(matchId, catKey) {
+  if (!matchId) return [];
+  return foodEntries.filter((e) => e.category === catKey && foodMatchId(e) === matchId);
+}
+
+// Busca si una jugadora ya se ha apuntado a algo para un partido (en cualquier
+// categoría) y qué es.
+export function findFoodEntryForPlayer(playerId, matchId) {
   for (const cat of foodCategories) {
-    const entries = thirdTimeFood[cat.key] || [];
+    const entries = entriesFor(matchId, cat.key);
     const idx = entries.findIndex((e) => e.playerId === playerId);
     if (idx !== -1) return { category: cat, entry: entries[idx], index: idx };
   }
   return null;
+}
+
+// Partido cuya rejilla se ve (el del detalle abierto, o el actual).
+function viewedMatchId() {
+  return thirdTimeActiveMatch()?.match.id || null;
 }
 
 // El día del tercer tiempo es el mismo día que el partido que marca el turno actual
@@ -58,11 +95,7 @@ export function isThirdTimeDay() {
 export async function loadThirdTimeFood() {
   const { data, error } = await supabase.from('third_time_food').select('*').order('created_at', { ascending: true });
   if (error) { console.error('No se pudo cargar la lista de comida', error); return; }
-  foodCategories.forEach((c) => { thirdTimeFood[c.key] = []; });
-  (data || []).forEach((row) => {
-    const local = foodRowToLocal(row);
-    if (thirdTimeFood[local.category]) thirdTimeFood[local.category].push(local);
-  });
+  foodEntries = (data || []).map(foodRowToLocal).filter((e) => foodCategories.some((c) => c.key === e.category));
   renderThirdTimeFood();
   checkThirdTimeAutoFines();
 }
@@ -71,10 +104,12 @@ export async function loadThirdTimeFood() {
 export const foodView = $state({ grid: null });
 
 export function renderThirdTimeFood() {
-  const supervising = isThirdTimeDay() && canManageThirdTimeFood();
+  const matchId = viewedMatchId();
+  // Los botones ✓/✕ solo en la lista del partido de hoy.
+  const supervising = isThirdTimeDay() && canManageThirdTimeFood() && matchId === thirdTimeCurrentMatch()?.match.id;
 
   foodView.grid = foodCategories.map((cat) => {
-    const entries = thirdTimeFood[cat.key] || [];
+    const entries = entriesFor(matchId, cat.key);
     const slots = [];
     for (let i = 0; i < cat.limit; i++) {
       const entry = entries[i];
@@ -112,7 +147,7 @@ export function renderThirdTimeFood() {
 
 export async function setFoodSlotStatus(catKey, index, status) {
   if (!canManageThirdTimeFood()) return;
-  const entries = thirdTimeFood[catKey];
+  const entries = entriesFor(viewedMatchId(), catKey);
   if (!entries || !entries[index]) return;
   const entry = entries[index];
   // Tocar el mismo botón otra vez quita la marca (vuelve a quedar por confirmar)
@@ -141,9 +176,12 @@ export const foodModal = $state({
 });
 let foodModalCategory = null;
 let foodModalTargetPlayerId = null;
+// El partido para el que se apunta: el que se veía al abrir el modal.
+let foodModalMatchId = null;
 
 export function openFoodSlotModal(catKey) {
   foodModalCategory = catKey;
+  foodModalMatchId = viewedMatchId();
   foodModalTargetPlayerId = currentUserId;
 
   const cat = foodCategories.find((c) => c.key === catKey);
@@ -186,9 +224,9 @@ export async function confirmFoodSlot() {
   if (!detail) { alert(t('tercer.writeWhatBring')); return; }
 
   const cat = foodCategories.find((c) => c.key === foodModalCategory);
-  if (!cat) return;
-  const entries = thirdTimeFood[cat.key];
-  if (entries.length >= cat.limit) {
+  if (!cat || !foodModalMatchId) return;
+  const matchId = foodModalMatchId;
+  if (entriesFor(matchId, cat.key).length >= cat.limit) {
     alert(t('tercer.noSlotsLeft'));
     closeFoodSlotModal();
     renderThirdTimeFood();
@@ -202,7 +240,7 @@ export async function confirmFoodSlot() {
 
   const { data, error } = await supabase
     .from('third_time_food')
-    .insert({ category: cat.key, detail, player_id: toRemotePlayerId(playerId) })
+    .insert({ category: cat.key, detail, player_id: toRemotePlayerId(playerId), match_id: matchId })
     .select()
     .single();
   if (error) {
@@ -210,14 +248,13 @@ export async function confirmFoodSlot() {
     renderThirdTimeFood();
     return;
   }
-  entries.push({ id: data.id, category: cat.key, detail, playerId, status: null });
+  foodEntries.push({ id: data.id, category: cat.key, detail, playerId, status: null, matchId, createdAt: data.created_at || null });
   renderThirdTimeFood();
 }
 export async function removeFoodSlot(catKey, index) {
-  const entries = thirdTimeFood[catKey];
-  if (!entries || !entries[index]) return;
-  const entry = entries[index];
-  entries.splice(index, 1);
+  const entry = entriesFor(viewedMatchId(), catKey)[index];
+  if (!entry) return;
+  foodEntries = foodEntries.filter((e) => e !== entry);
   renderThirdTimeFood();
   const { error } = await supabase.from('third_time_food').delete().eq('id', entry.id);
   if (error) alert(t('tercer.removeSyncError', { error: error.message }));
