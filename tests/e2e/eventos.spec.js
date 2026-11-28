@@ -575,6 +575,36 @@ test('deleting an event from the edit modal asks first, then removes it and its 
   expect(relevantErrors(errors)).toEqual([]);
 });
 
+test('deleting an automatic training cancels it: it stays hidden after a reload and keeps its answers', async ({ page }) => {
+  const id = 'auto-2026-09-30';
+  const customSeed = structuredClone(seed);
+  customSeed.att_attendance.push({ event_id: id, user_id: IDS.marta, status: 'yes', comment: '', updated_at: '2026-09-24T19:00:00Z' });
+  const { backend, errors } = await openAsistencia(page, { seed: customSeed });
+
+  await cardOf(page, 'Entreno', 'Miércoles 30/09/26').click();
+  await page.locator('#att-detail-edit-btn').click();
+  await page.locator('#event-delete-btn').click();
+  await deleteModal(page).getByRole('button', { name: 'Sí, eliminar' }).click();
+  await expect(cardOf(page, 'Entreno', 'Miércoles 30/09/26')).toHaveCount(0);
+
+  // An automatic training has no row to delete: it is stored as cancelled instead, and
+  // the answers stay (they are not shown while the training is cancelled).
+  await expect.poll(() => backend.db.att_events.find((e) => e.id === id)?.cancelled).toBe(true);
+  expect(backend.db.att_events.find((e) => e.id === id)).toMatchObject({ type: 'training', iso: '2026-09-30' });
+  expect(backend.db.att_attendance.filter((a) => a.event_id === id)).toHaveLength(1);
+
+  // After a reload (or on any other phone) the training is still gone.
+  await page.reload();
+  await openAppReady(page);
+  await goToSection(page, 'asistencia');
+  await expect(cardOf(page, 'Entreno', 'Lunes 28/09/26')).toHaveCount(1);
+  await expect(cardOf(page, 'Entreno', 'Miércoles 30/09/26')).toHaveCount(0);
+  await calendarToSeptember(page);
+  await expect(calDay(page, 28).locator('.cal-chip')).toHaveText(['Entreno']);
+  await expect(calDay(page, 30).locator('.cal-chip')).toHaveCount(0);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
 // ---------------------------------------------------------------------------
 // Calendar modal
 // ---------------------------------------------------------------------------

@@ -31,7 +31,7 @@ export async function handle(req: Request, env: Env = Deno.env, nowMs = Date.now
   try {
     const db = createClient(env.get('SUPABASE_URL')!, env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 
-    const stored = must(await db.from('att_events').select('id, type, label, iso, start_time, meet_time'), 'att_events');
+    const stored = must(await db.from('att_events').select('id, type, label, iso, start_time, meet_time, cancelled'), 'att_events');
     const events = remindableEvents(stored, nowMs);
     if (!events.length) return json({ events: 0, reminded: 0 });
 

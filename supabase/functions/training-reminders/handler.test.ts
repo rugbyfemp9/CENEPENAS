@@ -39,7 +39,11 @@ function fakeBackends(db: Record<string, Row[]>, publicKey: CryptoKey, { deadTok
     if (url.origin === SUPABASE_URL) {
       assertEquals(req.headers.get('apikey'), 'service-role-key');
       const table = url.pathname.replace('/rest/v1/', '');
-      if (req.method === 'GET') return Response.json(applyFilters(db[table] || [], url.searchParams));
+      if (req.method === 'GET') {
+        const rows = applyFilters(db[table] || [], url.searchParams);
+        const cols = (url.searchParams.get('select') || '*').split(',').map((c) => c.trim());
+        return Response.json(cols.includes('*') ? rows : rows.map((r) => Object.fromEntries(cols.map((c) => [c, r[c]]))));
+      }
       if (req.method === 'POST') {
         const body = await req.json();
         for (const row of body) {
@@ -153,6 +157,16 @@ Deno.test('reminds the players who have not answered, once', async () => {
   assertEquals(second.body, { events: 1, reminded: 0 });
   assertEquals(second.sent.length, 0);
   assertEquals(second.tokenRequests(), 0);
+});
+
+Deno.test('a cancelled training: no reminder', async () => {
+  const db = seed();
+  // The coach deleted Monday's training in the app: the row only marks it as cancelled.
+  db.att_events.push({ id: MONDAY, type: 'training', label: 'Entreno', iso: '2026-10-05', start_time: '20:30h', meet_time: '', cancelled: true });
+  const { status, body, sent } = await run(db);
+  assertEquals(status, 200);
+  assertEquals(body, { events: 0, reminded: 0 });
+  assertEquals(sent.length, 0);
 });
 
 Deno.test('no events in the next 25 h: nothing else is read', async () => {
