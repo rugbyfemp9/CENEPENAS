@@ -103,6 +103,7 @@ Quién puede hacer qué:
 | Comi Tesoreria | Comi Tesoreria y admin |
 | Comi Tercer Temps y la comida del Tercer tiempo | Comi Tercer Temps y admin |
 | Galería | Comi Xarxes y admin |
+| Reportar un problema | todos (con sesión iniciada); leer los reportes guardados, solo admin |
 
 Los nombres de roles y comisiones están definidos una sola vez en
 `supabase/functions/_shared/roles.js` (la app los importa vía `src/lib/roles.js`), y
@@ -175,3 +176,42 @@ Para comprobar que funciona: en el SQL Editor,
 de la función en `select status_code, content from net._http_response order by id desc limit 5;`
 (p.ej. `{"events":1,"reminded":3,...}`). Los errores salen en Supabase → Edge Functions
 → training-reminders → Logs.
+
+## Reportar un problema
+
+Cualquiera con sesión iniciada puede mandar una nota desde **Reportar un problema**
+(en el sidebar de escritorio y en Mi perfil). No hace falta cuenta de GitHub: la app
+llama a la función `supabase/functions/report-problem`, que:
+
+1. comprueba la sesión (quién lo manda) y que no haya mandado ya 5 notas en 24 h;
+2. guarda la nota en la tabla `problem_reports` (sección, texto, dispositivo);
+3. abre una issue en este repositorio con la etiqueta `app-report`, el nombre de quien
+   la ha mandado y la sección, y apunta el número de la issue en la nota.
+
+Si GitHub falla, la nota queda guardada igual (sin `issue_number`) y la app dice que se
+ha recibido. Qué se acepta y cómo queda la issue está en
+`supabase/functions/_shared/problem-report.js`.
+
+El enlace `https://rugbyfemp9.github.io/CENEPENAS/#reportar` abre la app directamente en
+el formulario (tras iniciar sesión, si hace falta): es el que se puede fijar en el
+grupo de WhatsApp.
+
+Puesta en marcha, una sola vez (con el CLI de Supabase con sesión iniciada, como en los
+recordatorios de asistencia):
+
+1. En GitHub → Settings → Developer settings → **Fine-grained tokens** → *Generate new
+   token*: acceso solo al repositorio `rugbyfemp9/CENEPENAS` y, en permisos, solo
+   **Issues: Read and write**. Lo tiene que crear una cuenta con acceso al repositorio;
+   las issues salen a su nombre. El token caduca: hay que renovarlo cuando toque.
+2. Crear la etiqueta: `gh label create app-report --description "Reportado desde la app"`
+3. Guardar el token y desplegar:
+   ```
+   supabase secrets set GITHUB_TOKEN=<token>
+   supabase db push
+   supabase functions deploy report-problem
+   ```
+   (Sin `--no-verify-jwt`: aquí sí hace falta la sesión de quien reporta.)
+
+Para ver las notas que no han llegado a GitHub, en el SQL Editor:
+`select id, created_at, section, text from problem_reports where issue_number is null order by id desc;`
+Los errores salen en Supabase → Edge Functions → report-problem → Logs.

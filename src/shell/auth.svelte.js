@@ -7,6 +7,7 @@ import { isPlayerRole } from '../lib/permissions.js';
 import { t } from '../lib/i18n.svelte.js';
 import { flushPendingPushToken } from '../lib/push.svelte.js';
 import { openSectionFromHash } from './navigation.svelte.js';
+import { openReportFromHash } from '../features/reportar/reportar.svelte.js';
 import { toggleWellnessStaffCardVisibility, toggleStaffOnlyPagesVisibility } from './visibility.svelte.js';
 import { renderProfile, setEmail } from '../features/perfil/perfil.svelte.js';
 import { toggleAttAddButtonVisibility, refreshSharedEventsAndUI } from '../features/asistencia/asistencia.svelte.js';
@@ -248,6 +249,8 @@ export async function onAuthenticated(user) {
   // Las notificaciones de "aún no has respondido" abren la app en ./#asistencia:
   // entramos directas en Asistencia (ya con los eventos cargados) y quitamos el #.
   openSectionFromHash();
+  // Y el enlace ./#reportar (el del grupo de WhatsApp) abre el formulario de reportar.
+  openReportFromHash();
 
   try {
     await loadGymAfterLogin();

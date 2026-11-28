@@ -4,6 +4,7 @@
   import { t } from '../../lib/i18n.svelte.js';
   import { handleLogout } from '../../shell/auth.svelte.js';
   import { perfil } from './perfil.svelte.js';
+  import { openReportModal } from '../reportar/reportar.svelte.js';
 
   const v = $derived(perfil.view);
   const hideJugadoraRow = $derived(v && !v.esJugadora ? 'none' : null);
@@ -23,4 +24,5 @@
     </tbody>
   </table>
 </div>
+<button class="btn-ghost" id="profile-report-btn" style="width:100%; margin-bottom:12px;" onclick={openReportModal}>{t('report.button')}</button>
 <button class="btn" style="background:linear-gradient(90deg, var(--bad), #b8443a);" onclick={() => handleLogout()}>{t('profile.logout')}</button>

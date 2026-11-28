@@ -28,6 +28,7 @@ import { loadShoppingItems, tercerTreasury } from '../features/comi-tercer-temps
 import { loadExpenses, loadSettlements } from '../features/tricount/tricount.svelte.js';
 import { loadPlays } from '../features/jugadas/jugadas.svelte.js';
 import { editorReady } from '../features/jugadas/editor.svelte.js';
+import { openReportFromHash } from '../features/reportar/reportar.svelte.js';
 
 export const nav = $state({
   // La app siempre arranca en "Inicio".
@@ -198,8 +199,9 @@ export function installHistory() {
   //  2) Si no hay modal abierto, se vuelve a la sección anterior del historial.
   window.addEventListener('popstate', function (event) {
     // Con la app ya abierta, tocar una notificación solo le cambia el # (ver
-    // openSectionFromHash): no es un "atrás", así que no se vuelve a Inicio.
-    if (openSectionFromHash()) return;
+    // openSectionFromHash): no es un "atrás", así que no se vuelve a Inicio. Lo mismo
+    // con el enlace ./#reportar (src/features/reportar/).
+    if (openSectionFromHash() || openReportFromHash()) return;
 
     const openModal = document.querySelector('.modal-overlay.active');
     if (openModal) {
