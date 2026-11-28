@@ -1,0 +1,34 @@
+src/lib/i18n/es.js
+  s_3292f5d305e1dd::t_cfe833eff6c971 1005
+src/features/reportar/reportar.svelte.js
+  s_3292f5d305e1dd::t_cfe833eff6c971 4
+tests/e2e/shell.spec.js
+  s_3292f5d305e1dd::t_77990c61c60aae 428,435,516
+src/lib/i18n/ca.js
+  s_3292f5d305e1dd::t_cfe833eff6c971 1004
+tests/e2e/reportar.spec.js
+  s_3292f5d305e1dd::t_cfe833eff6c971 91,95,97-100,102-103
+src/shell/Vestuario.svelte
+  s_3292f5d305e1dd::t_cfe833eff6c971 7,78-80
+  s_3292f5d305e1dd::t_c0ee149e01122c 81-82
+css/vestuario.css
+  s_3292f5d305e1dd::t_cfe833eff6c971 33
+README.md
+  s_3292f5d305e1dd::t_cfe833eff6c971 183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "aca7a9852257370bcb41087c7477554aae82fe06",
+  "prompts": {},
+  "sessions": {
+    "s_3292f5d305e1dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f50853a-d851-46cb-90f4-335402b741ce",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Laia MP <laiamogasp@gmail.com>"
+    }
+  }
+}
