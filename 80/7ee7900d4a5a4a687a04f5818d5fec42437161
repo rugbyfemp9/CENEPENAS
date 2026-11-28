@@ -1,0 +1,23 @@
+README.md
+  s_3292f5d305e1dd::t_12cc5a166ccd09 209
+supabase/functions/report-problem/handler.ts
+  s_3292f5d305e1dd::t_12cc5a166ccd09 8,32-33
+supabase/functions/report-problem/handler.test.ts
+  s_3292f5d305e1dd::t_12cc5a166ccd09 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "807ee7900d4a5a4a687a04f5818d5fec42437161",
+  "prompts": {},
+  "sessions": {
+    "s_3292f5d305e1dd": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3f50853a-d851-46cb-90f4-335402b741ce",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Laia MP <laiamogasp@gmail.com>"
+    }
+  }
+}
