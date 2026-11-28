@@ -35,6 +35,14 @@ export const balanceLabel = (n) => (n < 0 ? '-' : '') + formatEuro(Math.abs(n));
  */
 export function createTreasury({ table, canManage, members, messages }) {
   let entries = [];
+  // Campos tocados en modo edición y aún sin guardar: id del movimiento → Set de
+  // columnas. "Hecho" guarda solo esto (no toda la lista, que puede estar desfasada
+  // respecto a lo que otros dispositivos han cambiado o borrado).
+  const changed = new Map();
+  const markChanged = (id, column) => {
+    if (!changed.has(id)) changed.set(id, new Set());
+    changed.get(id).add(column);
+  };
 
   const view = $state({
     balance: 0,
@@ -104,15 +112,38 @@ export function createTreasury({ table, canManage, members, messages }) {
     return entry;
   }
 
-  // Guarda de golpe todos los cambios hechos en modo edición (fechas, conceptos,
-  // importes o tipo tocados directamente en la tabla).
+  // Guarda los cambios hechos en modo edición (fechas, conceptos, importes o tipo
+  // tocados directamente en la tabla): solo las columnas tocadas de los movimientos
+  // tocados, con UPDATE, así nunca se vuelve a crear un movimiento que otro
+  // dispositivo haya borrado.
   async function persist() {
-    if (!entries.length) return;
-    const rows = entries.map((e) => ({
-      id: e.id, iso: e.iso, concept: e.concept, type: e.type, amount: e.amount, responsible_id: e.responsibleId || null,
+    if (!changed.size) return;
+    const pending = [...changed];
+    changed.clear();
+    let failed = false;
+    const gone = [];
+    await Promise.all(pending.map(async ([id, columns]) => {
+      const entry = entries.find((e) => e.id === id);
+      if (!entry) return;
+      const patch = {};
+      for (const c of columns) patch[c] = entry[c];
+      const { data, error } = await supabase.from(table).update(patch).eq('id', id).select('id');
+      if (error) {
+        console.error(messages.persistError, error);
+        failed = true;
+        // Se vuelve a marcar para que el siguiente "Hecho" lo intente otra vez.
+        for (const c of columns) markChanged(id, c);
+      } else if (!data || !data.length) {
+        gone.push(id);
+      }
     }));
-    const { error } = await supabase.from(table).upsert(rows);
-    if (error) console.error(messages.persistError, error);
+    if (gone.length) {
+      // Borrado desde otro dispositivo: se quita también de aquí.
+      entries = entries.filter((e) => !gone.includes(e.id));
+      render();
+    }
+    if (failed) alert(t('comi.alertPersistError'));
+    else if (gone.length) alert(t('comi.alertPersistGone'));
   }
 
   function updateField(id, field, rawValue) {
@@ -124,8 +155,11 @@ export function createTreasury({ table, canManage, members, messages }) {
       entry.amount = isNaN(n) ? 0 : n;
       view.balance = netOf(entries);
     } else {
+      // Una fecha vaciada no se guarda (la columna no admite ''): se queda la que había.
+      if (field === 'iso' && !rawValue) return;
       entry[field] = rawValue;
     }
+    markChanged(id, field);
   }
 
   function toggleEntryType(id) {
@@ -133,6 +167,7 @@ export function createTreasury({ table, canManage, members, messages }) {
     const entry = entries.find((e) => e.id === id);
     if (!entry) return;
     entry.type = entry.type === 'ingreso' ? 'gasto' : 'ingreso';
+    markChanged(id, 'type');
     render();
   }
 
@@ -149,6 +184,7 @@ export function createTreasury({ table, canManage, members, messages }) {
     if (!deleteConfirm.targetId || !canManage()) return;
     const id = deleteConfirm.targetId;
     entries = entries.filter((e) => e.id !== id);
+    changed.delete(id);
     closeDeleteConfirm();
     render();
     const { error } = await supabase.from(table).delete().eq('id', id);

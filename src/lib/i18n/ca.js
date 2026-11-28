@@ -828,6 +828,8 @@ export const ca = {
   'comi.responsible': 'Responsable',
   'comi.alertFillFields': 'Omple la data, el concepte i un import vàlid.',
   'comi.alertSaveError': "No s'ha pogut desar el moviment. Torna-ho a provar.",
+  'comi.alertPersistError': "No s'han pogut desar els canvis. Prem Editar i Fet per tornar-ho a provar.",
+  'comi.alertPersistGone': "Algun moviment que has editat ja s'havia esborrat des d'un altre dispositiu, així que no s'ha desat.",
   'comi.conceptPlaceholderTesoreria': "Quotes d'agost",
   'comi.conceptPlaceholderTercer': 'Beguda i gel',
   'comi.noMembersTercer': 'Encara ningú té marcat "Comi Tercer Temps" al seu perfil.',

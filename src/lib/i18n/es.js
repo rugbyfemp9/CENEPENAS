@@ -829,6 +829,8 @@ export const es = {
   'comi.responsible': 'Responsable',
   'comi.alertFillFields': 'Rellena la fecha, el concepto y un importe válido.',
   'comi.alertSaveError': 'No se ha podido guardar el movimiento. Inténtalo de nuevo.',
+  'comi.alertPersistError': 'No se han podido guardar los cambios. Pulsa Editar y Hecho para intentarlo de nuevo.',
+  'comi.alertPersistGone': 'Algún movimiento que has editado ya se había borrado desde otro dispositivo, así que no se ha guardado.',
   'comi.conceptPlaceholderTesoreria': 'Cuotas de agosto',
   'comi.conceptPlaceholderTercer': 'Bebida y hielo',
   'comi.noMembersTercer': 'Todavía nadie tiene marcado "Comi Tercer Temps" en su perfil.',
