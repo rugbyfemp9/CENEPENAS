@@ -1,0 +1,22 @@
+tests/e2e/tercer-tiempo.spec.js
+  s_c0bd7be196cb12::t_b0d7bc93f09cdf 850
+  s_c0bd7be196cb12::t_cc616e32293f86 823-849,851-886
+src/features/tercer-tiempo/groups.js
+  s_c0bd7be196cb12::t_fc29d017878841 64-67,70-71,73-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "76c7cd59e3650c16ababf1225df7354737e6058b",
+  "prompts": {},
+  "sessions": {
+    "s_c0bd7be196cb12": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "24ae0ae8-1885-4b45-914e-e8d1b2aca415",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Laia MP <laiamogasp@gmail.com>"
+    }
+  }
+}
