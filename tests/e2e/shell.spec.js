@@ -425,13 +425,14 @@ test('Vestuario hub: the cards a player sees and where they lead', async ({ page
   const { errors } = await start(page, { viewport: VIEWPORTS.mobile });
   await bottomBtn(page, 'vestuario').click();
   const cards = page.locator('#sec-vestuario .vest-card:visible');
-  await expect(cards.locator('.txt b')).toHaveText(['Gym', 'Multas', 'Tercer tiempo', 'Jugadoras', 'Galería', 'Comisiones', 'Liga', 'Tricount', 'Fantasy', 'Jugadas', 'Partidos', 'Test']);
+  await expect(cards.locator('.txt b')).toHaveText(['Gym', 'Multas', 'Tercer tiempo', 'Jugadoras', 'Galería', 'Comisiones', 'Liga', 'Tricount', 'Fantasy', 'Jugadas', 'Partidos', 'Test', 'Reportar un problema']);
   await expect(cards.locator('.txt span')).toHaveText([
     'Rutina, marcas y ranking', '23 € pendientes',
     // NOTE: hardcoded, stale subtitle (it is not computed from the next home match).
     'Próximo: 23 de agosto',
     'Lista de jugadoras y miembros del club', 'Fotos del equipo', 'Grupos de trabajo del club', 'Clasificación y resultados',
     /./, 'Prueba alineaciones a tu manera', 'Touch, melé, ataque y más', 'Todos los partidos de la temporada', 'Sección de pruebas',
+    '¿Algo no funciona? Cuéntanoslo',
   ]);
   const targets = ['gym', 'multas', 'tercer', 'plantilla', 'galeria', 'comisiones', 'liga', 'tricount', 'fantasy', 'jugadas', 'partidos', 'test'];
   for (let i = 0; i < targets.length; i++) {
@@ -512,7 +513,7 @@ test('staff (coach) do not see the player pages and see the effort analysis page
   await expect(page.locator('#inicio-tricount-banner')).toBeHidden();
   await expect(page.locator('#inicio-fines-banner')).toBeVisible();
   await goToSection(page, 'vestuario');
-  await expect(page.locator('#sec-vestuario .vest-card:visible .txt b')).toHaveText(['Gym', 'Multas', 'Jugadoras', 'Galería', 'Liga', 'Fantasy', 'Jugadas', 'Partidos', 'Percepción del esfuerzo', 'Test']);
+  await expect(page.locator('#sec-vestuario .vest-card:visible .txt b')).toHaveText(['Gym', 'Multas', 'Jugadoras', 'Galería', 'Liga', 'Fantasy', 'Jugadas', 'Partidos', 'Percepción del esfuerzo', 'Test', 'Reportar un problema']);
   await sidebarBtn(page, 'wellness-staff').click();
   await expect(page.locator('#sec-wellness-staff')).toHaveClass(/active/);
   await expect(sidebarBtn(page, 'wellness-staff')).toHaveClass(/active/);

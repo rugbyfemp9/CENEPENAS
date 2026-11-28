@@ -180,7 +180,7 @@ de la función en `select status_code, content from net._http_response order by 
 ## Reportar un problema
 
 Cualquiera con sesión iniciada puede mandar una nota desde **Reportar un problema**
-(en el sidebar de escritorio y en Mi perfil). No hace falta cuenta de GitHub: la app
+(en el sidebar de escritorio y, en móvil, en Vestuario). No hace falta cuenta de GitHub: la app
 llama a la función `supabase/functions/report-problem`, que:
 
 1. comprueba la sesión (quién lo manda) y que no haya mandado ya 5 notas en 24 h;

@@ -1002,6 +1002,7 @@ export const es = {
   // Reportar un problema (src/features/reportar/)
   'report.button': 'Reportar un problema',
   'report.title': 'Reportar un problema',
+  'report.vestSubtitle': '¿Algo no funciona? Cuéntanoslo',
   'report.intro': '¿Algo no funciona o se podría mejorar? Cuéntanoslo y le llegará a quien mantiene la app.',
   'report.sectionLabel': '¿Dónde?',
   'report.textLabel': '¿Qué ha pasado?',

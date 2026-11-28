@@ -88,15 +88,19 @@ test('in Catalan', async ({ page }) => {
   await expect(page.locator('#report-section option[value="asistencia"]')).toHaveText('Assistència');
 });
 
-test('on mobile, the button is in Mi perfil', async ({ page }) => {
+test('on mobile, the button is a card in Vestuario', async ({ page }) => {
   await page.setViewportSize(VIEWPORTS.mobile);
   const { backend } = await setupApp(page, { user: USERS.player });
   await openApp(page);
-  await goToSection(page, 'perfil');
+  await goToSection(page, 'vestuario');
 
-  await page.locator('#profile-report-btn').click();
+  const card = page.locator('#vest-card-report');
+  await expect(card).toContainText('Reportar un problema');
+  await expect(card).toContainText('¿Algo no funciona? Cuéntanoslo');
+  await card.click();
   await expect(modal(page)).toHaveClass(/active/);
-  await expect(page.locator('#report-section')).toHaveValue('perfil');
+  // Vestuario is a hub, not a section of its own: nothing is chosen for you.
+  await expect(page.locator('#report-section')).toHaveValue('otro');
   await page.locator('#report-text').fill('No puedo cambiar la foto de perfil');
   await modal(page).getByRole('button', { name: 'Enviar' }).click();
   await expect(page.locator('#report-thanks')).toBeVisible();

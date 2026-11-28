@@ -1,7 +1,7 @@
 // "Reportar un problema": el formulario que manda una nota a la función de Supabase
 // report-problem, que la guarda y abre una issue en GitHub (ver
 // supabase/functions/report-problem/handler.ts). Se abre desde el sidebar de escritorio,
-// desde Mi perfil y con el enlace ./#reportar (para compartirlo por WhatsApp).
+// desde Vestuario (móvil) y con el enlace ./#reportar (para compartirlo por WhatsApp).
 import { supabase } from '../../lib/supabase.js';
 import { auth } from '../../lib/session.svelte.js';
 import { nav } from '../../shell/navigation.svelte.js';

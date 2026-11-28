@@ -1001,6 +1001,7 @@ export const ca = {
   // Reportar un problema (src/features/reportar/)
   'report.button': 'Reportar un problema',
   'report.title': 'Reportar un problema',
+  'report.vestSubtitle': 'Alguna cosa no funciona? Explica-ho',
   'report.intro': "Alguna cosa no funciona o es podria millorar? Explica-ho i li arribarà a qui manté l'app.",
   'report.sectionLabel': 'On?',
   'report.textLabel': 'Què ha passat?',

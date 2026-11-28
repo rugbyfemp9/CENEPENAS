@@ -4,6 +4,7 @@
   import { t } from '../lib/i18n.svelte.js';
   import { nav, setSection } from './navigation.svelte.js';
   import { visibility } from './visibility.svelte.js';
+  import { openReportModal } from '../features/reportar/reportar.svelte.js';
 </script>
 
 <section class="section" class:active={nav.current === 'vestuario'} id="sec-vestuario">
@@ -72,6 +73,11 @@
     <button class="vest-card i-test" onclick={() => setSection('test')}>
       <div class="ic emoji">🧪</div>
       <div class="txt"><b>{t('nav.test')}</b><span>{t('vestuario.test.subtitle')}</span></div>
+      <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
+    </button>
+    <button class="vest-card i-report" id="vest-card-report" onclick={openReportModal}>
+      <div class="ic emoji">🛠️</div>
+      <div class="txt"><b>{t('report.button')}</b><span>{t('report.vestSubtitle')}</span></div>
       <div class="arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></div>
     </button>
   </div>
