@@ -385,6 +385,45 @@ test('treasurer confirms a payment: the fine is paid and the income goes to the 
   expect(relevantErrors(errors)).toEqual([]);
 });
 
+test('treasurer confirms a payment but the fines update fails: no income, the fine stays pending', async ({ page }) => {
+  const { backend, errors } = await openMultas(page, { user: CARLA });
+  backend.restErrors['PATCH fines'] = { status: 500, body: { code: '08006', message: 'connection failure' } };
+  const messages = [];
+  page.on('dialog', (d) => messages.push(d.message()));
+
+  await requests(page).getByRole('button', { name: 'Confirmar pago' }).click();
+  await expect.poll(() => messages).toEqual(['No se ha podido confirmar el pago en Supabase: connection failure. La multa sigue pendiente de confirmar.']);
+
+  // The local fine is rolled back: the request is shown again and the fine is still pending.
+  await expect(requests(page).locator('.fine-confirm-row')).toHaveCount(1);
+  await expect(requests(page).locator('.fine-confirm-msg')).toContainText('Juls te ha pagado su multa');
+  await expect(rowOf(page, 'Juls').locator('.fine-chip')).toHaveText(['R', 'TA ⏳']);
+  await expect(rowOf(page, 'Juls').locator('td').nth(2)).toHaveText('7 €');
+
+  expect(fineWrites(backend)).toHaveLength(1);
+  expect(fineWrites(backend)[0]).toMatchObject({ method: 'UPDATE', failed: true, body: { status: 'pagada' } });
+  expect(backend.db.fines.find((f) => f.id === fineId(2))).toMatchObject({ status: 'pendiente', paid_to_id: IDS.carla });
+  expect(treasuryWrites(backend)).toEqual([]);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+test('treasurer confirms a payment but no fine row is updated: no income, the fine stays pending', async ({ page }) => {
+  const { backend, errors } = await openMultas(page, { user: CARLA });
+  // The fine is gone from the database (or RLS hides it): the update changes 0 rows.
+  backend.db.fines = backend.db.fines.filter((f) => f.id !== fineId(2));
+  const messages = [];
+  page.on('dialog', (d) => messages.push(d.message()));
+
+  await requests(page).getByRole('button', { name: 'Confirmar pago' }).click();
+  await expect.poll(() => messages).toEqual(['No se ha podido confirmar el pago en Supabase: no se ha actualizado ninguna multa. La multa sigue pendiente de confirmar.']);
+  await expect(requests(page).locator('.fine-confirm-row')).toHaveCount(1);
+  await expect(rowOf(page, 'Juls').locator('.fine-chip')).toHaveText(['R', 'TA ⏳']);
+
+  expect(fineWrites(backend)).toHaveLength(1);
+  expect(treasuryWrites(backend)).toEqual([]);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
 test('treasurer rejects a payment: the fine goes back to pending without anyone assigned', async ({ page }) => {
   const { backend, errors } = await openMultas(page, { user: CARLA });
   await requests(page).getByRole('button', { name: 'No es cierto' }).click();

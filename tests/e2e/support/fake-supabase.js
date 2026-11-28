@@ -149,6 +149,9 @@ export class FakeSupabase {
     // ({ status, body }; by default 200 and {}).
     this.functionCalls = [];
     this.functionResponses = {};
+    // PostgREST writes that fail, keyed by "METHOD table" (e.g. "PATCH fines"):
+    // { status, body }. The write is still recorded in `mutations`, but not applied.
+    this.restErrors = {};
   }
 
   table(name) {
@@ -285,6 +288,14 @@ export class FakeSupabase {
     }
 
     const body = req.postDataJSON();
+
+    const failure = this.restErrors[`${method} ${tableName}`];
+    if (failure) {
+      const filters = [...url.searchParams].filter(([k]) => !RESERVED.has(k));
+      const kind = { POST: 'INSERT', PATCH: 'UPDATE', DELETE: 'DELETE' }[method] || method;
+      this.mutations.push({ kind: 'rest', method: kind, table: tableName, filters, body, failed: true });
+      return this.json(route, failure.body, failure.status);
+    }
 
     if (method === 'POST') {
       const incoming = Array.isArray(body) ? body : [body];

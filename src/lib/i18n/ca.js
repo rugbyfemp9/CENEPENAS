@@ -805,6 +805,8 @@ export const ca = {
   'fines.noMatches': 'Sense coincidències',
   'fines.alertSyncInsertError': "La multa s'ha desat a l'app, però no s'ha pogut sincronitzar amb Supabase: {error}",
   'fines.alertSyncUpdateError': "El canvi s'ha aplicat a l'app, però no s'ha pogut sincronitzar amb Supabase: {error}",
+  'fines.alertConfirmPaymentError': "No s'ha pogut confirmar el pagament a Supabase: {error}. La multa continua pendent de confirmar.",
+  'fines.noFineUpdated': "no s'ha actualitzat cap multa",
   'fines.onlyTreasuryUndo': 'Només la Comi Tresoreria pot desfer una multa.',
   'fines.undoConfirm': "Vols desfer aquesta multa? S'eliminarà per complet.",
   'fines.undoError': "No s'ha pogut desfer la multa a Supabase: {error}",

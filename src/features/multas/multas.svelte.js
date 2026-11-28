@@ -433,14 +433,29 @@ export function confirmPayFine(selectedValue) {
 // Responde a un aviso de "X te ha pagado su multa": si se confirma, la multa pasa
 // a pagada de verdad y el ingreso se añade a Comi Tesoreria; si no, la multa vuelve
 // a quedar pendiente de pago, sin nadie asignado.
-export function respondFineConfirmation(fineId, accepted) {
+export async function respondFineConfirmation(fineId, accepted) {
   const f = finesState.list.find((x) => x.id === fineId);
   if (!f) return;
 
   if (accepted) {
+    // Se marca como pagada en local enseguida (el aviso desaparece y no se puede
+    // confirmar dos veces), pero el ingreso solo se añade si Supabase ha cambiado de
+    // verdad la multa. Si no, se deshace el cambio local y el aviso vuelve a salir.
+    const before = { status: f.status, paidAt: f.paidAt };
     f.status = 'pagada';
     f.paidAt = todayLocalIso();
-    persistFineUpdate(f.id, { status: 'pagada', paid_at: f.paidAt });
+    renderMyFinesSummary();
+    renderFinesTable();
+
+    const { data, error } = await supabase.from('fines').update({ status: 'pagada' }).eq('id', f.id).select('id');
+    if (error || !data?.length) {
+      f.status = before.status;
+      f.paidAt = before.paidAt;
+      renderMyFinesSummary();
+      renderFinesTable();
+      alert(t('fines.alertConfirmPaymentError', { error: error ? error.message : t('fines.noFineUpdated') }));
+      return;
+    }
     treasury.addEntry({
       iso: todayLocalIso(),
       concept: paidConcept(f),
