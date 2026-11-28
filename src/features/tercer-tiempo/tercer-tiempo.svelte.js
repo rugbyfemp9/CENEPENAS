@@ -45,6 +45,8 @@ export function openTercerDetail(matchId, origin) {
   selectTercerMatch(matchId);
   tercerDetailOrigin = origin === 'tercer-historial' ? 'tercer-historial' : 'tercer';
   renderThirdTime();
+  // Cada partido tiene su lista de comida.
+  renderThirdTimeFood();
   setSection('tercer-detalle');
 }
 export function backFromTercerDetalle() {
@@ -80,7 +82,7 @@ export function openThirdTimeGroupModal(groupLetter) {
   memberIds.forEach((id) => {
     const player = rosterById[id];
     if (!player) return;
-    const found = findFoodEntryForPlayer(id);
+    const found = findFoodEntryForPlayer(id, current?.match.id);
     // NOTA: el rango propio sale vacío (la entrada 'me' del roster no lo tiene).
     rows.push({
       ready: !!found,

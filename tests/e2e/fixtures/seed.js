@@ -371,9 +371,11 @@ export const seed = {
   ],
 
   // third_time_food: tercer-tiempo.js foodRowToLocal (id, category, detail, player_id,
-  // status) + insert { category, detail, player_id }; order created_at. category keys
+  // status, match_id, created_at) + insert { category, detail, player_id, match_id };
+  // order created_at. category keys
   // from foodCategories (pasta|arroz|empanadas|tortilla|picar|dulce|otros); status
-  // null|'brought'|'missing'. No match column: the list is for the current match
+  // null|'brought'|'missing'. These rows have no match_id (as before the column
+  // existed): created after the 09-19 match, they count for the next one
   // (ce1, index 2 -> group A cooks, group B cleans). The player (group A) has not
   // signed up yet on purpose.
   third_time_food: [

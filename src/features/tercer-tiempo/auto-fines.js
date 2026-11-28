@@ -25,7 +25,7 @@ export function checkThirdTimeAutoFines() {
 
   let changed = false;
   memberIds.forEach((id) => {
-    const found = findFoodEntryForPlayer(id);
+    const found = findFoodEntryForPlayer(id, match.id);
     // Se le pone multa si marcaron que no lo trajo (✕), o si nunca se apuntó a nada (amarillo)
     const shouldFine = found ? found.entry.status === 'missing' : true;
     if (!shouldFine) return;

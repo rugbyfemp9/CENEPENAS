@@ -12,7 +12,8 @@
 // Groups (profiles.grupo_tercer_tiempo): A = Juls (the player), Rovi, Tanke;
 // B = Carla, Paula. Staff / admin have no group.
 // Seed covers on ce1: Paula -> Juls pending; Tanke covered by Carla (accepted), with the
-// matching unsettled debt (Tanke owes Carla). Food (not tied to a match): Rovi pasta,
+// matching unsettled debt (Tanke owes Carla). Food for ce1 (rows without match_id, dated
+// after the 19/09 match, so they count for ce1): Rovi pasta,
 // Carla tortilla, Paula dulce; Juls has not signed up.
 import { test, expect } from '@playwright/test';
 import { setupApp, openApp, goToSection, USERS, relevantErrors } from './support/app.js';
@@ -269,8 +270,8 @@ test('detail of a later match: roles alternate and the group box shows the cooki
   await page.locator('#tt-banner .tt-group-box').click();
   await expect(page.locator('#tt-group-modal-title')).toHaveText('Grupo B');
   await expect(page.locator('#tt-group-modal-sub')).toHaveText('Organización del tercer tiempo · Partido vs Badalona');
-  // NOTE: the food list is not tied to a match, so the dishes signed up for Santboi show here too.
-  await expect(page.locator('#tt-group-modal .tt-roster-row .dish')).toHaveText(['🍳 Tortilla de patatas con cebolla', '🍰 Brownie']);
+  // Each match has its own food list: nobody has signed up for Badalona yet.
+  await expect(page.locator('#tt-group-modal .tt-roster-row .dish')).toHaveText(['Por apuntarse', 'Por apuntarse']);
   // The Inicio card keeps showing the current match.
   await goToSection(page, 'inicio');
   await expect(inicioCard(page).locator('.txt span')).toHaveText('Te toca cocinar · Partido vs Santboi');
@@ -489,7 +490,7 @@ test('food: signing myself up, validation, and removing myself', async ({ page }
 
   const [ins] = writesTo(backend, 'third_time_food');
   expect(ins.method).toBe('INSERT');
-  expect(ins.body).toEqual([{ category: 'arroz', detail: 'Lentejas estofadas', player_id: IDS.player }]);
+  expect(ins.body).toEqual([{ category: 'arroz', detail: 'Lentejas estofadas', player_id: IDS.player, match_id: EVENT_IDS.matchNext }]);
   const newId = backend.db.third_time_food.find((r) => r.detail === 'Lentejas estofadas').id;
 
   // I now appear as signed up in my group's modal.
@@ -545,7 +546,7 @@ test('food: signing up a teammate and filling a category', async ({ page }) => {
 
   const writes = writesTo(backend, 'third_time_food');
   expect(writes).toHaveLength(1);
-  expect(writes[0].body).toEqual([{ category: 'tortilla', detail: 'Tortilla de calabacín', player_id: IDS.aina }]);
+  expect(writes[0].body).toEqual([{ category: 'tortilla', detail: 'Tortilla de calabacín', player_id: IDS.aina, match_id: EVENT_IDS.matchNext }]);
   expect(relevantErrors(errors)).toEqual([]);
 });
 
@@ -751,5 +752,71 @@ test('staff (a coach) does not see Tercer tiempo and is redirected to Vestuario'
   expect(writesTo(backend, 'third_time_covers')).toEqual([]);
   expect(writesTo(backend, 'third_time_debts')).toEqual([]);
   expect(writesTo(backend, 'third_time_food')).toEqual([]);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+// ---------------------------------------------------------------------------
+// Each match has its own food list
+// ---------------------------------------------------------------------------
+
+// Dishes from the 19/09 match: one saved with its match_id, one older row without it
+// (dated before that match). Neither belongs to Santboi (26/09).
+const withLeftovers = () => ({
+  ...seed,
+  third_time_food: [
+    { id: foodId(90), category: 'tortilla', detail: 'Tortilla de la semana pasada', player_id: IDS.player, status: 'brought', match_id: EVENT_IDS.matchPast2, created_at: '2026-09-14T10:00:00Z' },
+    { id: foodId(91), category: 'tortilla', detail: 'Tortilla vieja', player_id: IDS.paula, status: null, created_at: '2026-09-18T10:00:00Z' },
+    ...seed.third_time_food,
+  ],
+});
+
+test('food: dishes from the previous match do not take the slots of the next one', async ({ page }) => {
+  const { backend, errors } = await openCurrentDetail(page, { seed: withLeftovers() });
+  // Santboi: only Carla's tortilla (the two old ones are from Gòtics), so there is room.
+  const tortilla = foodCat(page, 'Tortilla');
+  await expect(tortilla.locator('.tt-food-count')).toHaveText('1/2');
+  await expect(tortilla.locator('.tt-food-slot:not(.empty) .txt')).toHaveText(['Tortilla de patatas con cebolla — Carla']);
+  await tortilla.locator('.tt-food-slot.empty').click();
+  await page.locator('#food-slot-input').fill('Tortilla de calabacín');
+  await page.locator('#food-slot-confirm-btn').click();
+  await expect(tortilla.locator('.tt-food-count')).toHaveText('2/2');
+  expect(writesTo(backend, 'third_time_food')[0].body[0].match_id).toBe(EVENT_IDS.matchNext);
+
+  // The Gòtics detail still shows its own list.
+  await page.locator('#sec-tercer-detalle .back-link').click();
+  await page.getByRole('button', { name: 'Ver tercers tiempos pasados' }).click();
+  await historyRows(page).nth(0).click();
+  await expect(page.locator('#tercer-detalle-title')).toHaveText('Tercer tiempo · Partido vs Gòtics');
+  await expect(foodCat(page, 'Tortilla').locator('.tt-food-slot:not(.empty) .txt')).toHaveText([
+    'Tortilla de la semana pasada — Juls', 'Tortilla vieja — Paula',
+  ]);
+  await expect(foodCat(page, 'Pasta').locator('.tt-food-count')).toHaveText('0/3');
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+test('food: signing up for a later match goes to that match only', async ({ page }) => {
+  const { backend, errors } = await openList(page);
+  await listRows(page).nth(1).click();
+  await expect(page.locator('#tercer-detalle-title')).toHaveText('Tercer tiempo · Partido vs Badalona');
+  await expect(foodCats(page).locator('.tt-food-count')).toHaveText(['0/3', '0/3', '0/2', '0/2', '0/3', '0/3', '0/3']);
+
+  await foodCat(page, 'Pasta').locator('.tt-food-slot.empty').first().click();
+  await page.locator('#food-slot-input').fill('Lasaña');
+  await page.locator('#food-slot-confirm-btn').click();
+  await expect(foodCat(page, 'Pasta').locator('.tt-food-count')).toHaveText('1/3');
+  expect(writesTo(backend, 'third_time_food')[0].body).toEqual([{ category: 'pasta', detail: 'Lasaña', player_id: IDS.player, match_id: EVENT_IDS.matchHome }]);
+
+  // Santboi's list is unchanged.
+  await page.locator('#sec-tercer-detalle .back-link').click();
+  await listRows(page).first().click();
+  await expect(foodCat(page, 'Pasta').locator('.tt-food-slot:not(.empty) .txt')).toHaveText(['Macarrones a la boloñesa — Rovi']);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+test('automatic fines: a dish from a previous match does not count as signed up', async ({ page }) => {
+  // Juls only has last week's tortilla: she is fined for Santboi like any cook who did not sign up.
+  const { backend, errors } = await start(page, { seed: withLeftovers(), clock: MATCH_DAY_NIGHT });
+  await expect.poll(() => writesTo(backend, 'fines')).toHaveLength(1);
+  expect(writesTo(backend, 'fines')[0].body).toEqual([{ player_id: IDS.player, reason_id: 'tercer', status: 'pendiente', paid_to_id: null, auto_match_iso: '2026-09-26' }]);
   expect(relevantErrors(errors)).toEqual([]);
 });
