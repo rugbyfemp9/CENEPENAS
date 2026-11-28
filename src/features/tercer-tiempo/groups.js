@@ -61,26 +61,26 @@ export function thirdTimeActiveMatch() {
   return thirdTimeCurrentMatch();
 }
 
-// Roles reales de una jugadora para un partido: su grupo de base, menos lo que haya
-// cedido a otra persona, más lo que haya asumido cubriendo a alguien
+// Roles reales de una jugadora para un partido. Si alguien la cubre, no tiene ninguno.
+// Si no, tiene los de su grupo de base más todos los que tenía cada persona a la que
+// cubre (los de su grupo y los que esa persona había asumido a su vez cubriendo a
+// otras), siguiendo la cadena de cambios. `visited` evita bucles si hay un ciclo.
 export function thirdTimeEffectiveRoles(playerId, matchId, index) {
   const { cookGroup, cleanGroup } = thirdTimeRolesForIndex(index);
-  const group = thirdTimeGroupOf(playerId);
+  const accepted = thirdTimeCovers.filter((c) => c.status === 'aceptado' && c.matchId === matchId);
+  if (accepted.some((c) => c.fromPlayerId === playerId)) return new Set();
+
   const roles = new Set();
-  if (group === cookGroup) roles.add('cook');
-  if (group === cleanGroup) roles.add('clean');
-
-  const coveredAway = thirdTimeCovers.find((c) => c.status === 'aceptado' && c.matchId === matchId && c.fromPlayerId === playerId);
-  if (coveredAway) roles.clear();
-
-  thirdTimeCovers
-    .filter((c) => c.status === 'aceptado' && c.matchId === matchId && c.toPlayerId === playerId)
-    .forEach((c) => {
-      const fromGroup = thirdTimeGroupOf(c.fromPlayerId);
-      if (fromGroup === cookGroup) roles.add('cook');
-      if (fromGroup === cleanGroup) roles.add('clean');
-    });
-
+  const visited = new Set();
+  const collect = (id) => {
+    if (visited.has(id)) return;
+    visited.add(id);
+    const group = thirdTimeGroupOf(id);
+    if (group === cookGroup) roles.add('cook');
+    if (group === cleanGroup) roles.add('clean');
+    accepted.filter((c) => c.toPlayerId === id).forEach((c) => collect(c.fromPlayerId));
+  };
+  collect(playerId);
   return roles;
 }
 

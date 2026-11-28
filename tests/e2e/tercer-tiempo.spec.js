@@ -820,3 +820,67 @@ test('automatic fines: a dish from a previous match does not count as signed up'
   expect(writesTo(backend, 'fines')[0].body).toEqual([{ player_id: IDS.player, reason_id: 'tercer', status: 'pendiente', paid_to_id: null, auto_match_iso: '2026-09-26' }]);
   expect(relevantErrors(errors)).toEqual([]);
 });
+
+// ---------------------------------------------------------------------------
+// Chained swaps: the turn follows the chain
+// ---------------------------------------------------------------------------
+
+// Seed: Carla (group B, cleans) already covers Tanke (group A, cooks) on ce1. Then Carla
+// asks Paula (group B) and Paula accepts. Paula now has every turn Carla had (cook +
+// clean); Carla is free.
+const withChain = (extra = {}) => ({
+  ...seed,
+  third_time_covers: [
+    ...seed.third_time_covers,
+    { id: coverId(20), match_id: EVENT_IDS.matchNext, from_player_id: IDS.carla, to_player_id: IDS.paula, status: 'aceptado', auto: false, created_at: '2026-09-23T12:00:00Z' },
+  ],
+  third_time_debts: [
+    ...seed.third_time_debts,
+    { id: debtId(20), owed_by: IDS.carla, owed_to: IDS.paula, settled: false, origin_match_id: EVENT_IDS.matchNext, origin_label: 'Partido vs Santboi', settled_match_label: null, created_at: '2026-09-23T12:00:00Z' },
+  ],
+  ...extra,
+});
+
+test('chained swap: the coverer of a coverer gets all her turns, and she is free', async ({ page, browser }) => {
+  // Carla covered Tanke and is now covered by Paula: she is free.
+  const { errors } = await start(page, { user: CARLA, seed: withChain() });
+  await expect(inicioCard(page).locator('.tt-personal')).toHaveClass(/none/);
+  await expect(inicioCard(page).locator('.txt span')).toHaveText('Libras · te cubre Paula');
+  await goToSection(page, 'tercer');
+  await expect(listRows(page).first().locator('.tt-list-role')).toHaveText('Libras');
+  await listRows(page).first().click();
+  await expect(personal(page)).toHaveClass(/none/);
+  await expect(personal(page).locator('.txt b')).toHaveText('Este turno te lo cubre Paula');
+  await expect(personal(page).locator('.txt span')).toHaveText('Grupo B · Partido vs Santboi');
+  expect(relevantErrors(errors)).toEqual([]);
+
+  // Paula (group B, cleans) takes Carla's turns: cooking (from Tanke) and cleaning.
+  const other = await browser.newPage();
+  const ctx2 = await start(other, { user: PAULA, seed: withChain() });
+  await expect(inicioCard(other).locator('.tt-personal')).toHaveClass(/cook/);
+  await expect(inicioCard(other).locator('.txt span')).toHaveText('Cocinas y limpias · Partido vs Santboi');
+  await goToSection(other, 'tercer');
+  await listRows(other).first().click();
+  await expect(personal(other)).toHaveClass(/cook/);
+  await expect(personal(other).locator('.txt b')).toHaveText('Te toca cocinar y limpiar');
+  await expect(personal(other).locator('.txt span')).toHaveText('Grupo B · Partido vs Santboi · cubres a Carla');
+  expect(relevantErrors(ctx2.errors)).toEqual([]);
+  await other.close();
+});
+
+test('chained swap: at 22:00 the cook fine goes to the end of the chain, not to the middle', async ({ page }) => {
+  // Neither Carla nor Paula has signed up. Cooks at ce1: Juls (no dish), Rovi (pasta),
+  // Paula (covers Carla, who covered Tanke). Carla and Tanke are covered.
+  const s = withChain({
+    third_time_food: seed.third_time_food.filter((f) => f.player_id !== IDS.carla && f.player_id !== IDS.paula),
+  });
+  const { backend, errors } = await start(page, { seed: s, clock: MATCH_DAY_NIGHT });
+  await expect.poll(() => writesTo(backend, 'fines')).toHaveLength(2);
+  await page.waitForTimeout(300);
+  const fined = writesTo(backend, 'fines').map((w) => w.body[0].player_id).sort();
+  expect(fined).toEqual([IDS.player, IDS.paula].sort());
+  writesTo(backend, 'fines').forEach((w) => {
+    expect(w.body[0]).toMatchObject({ reason_id: 'tercer', status: 'pendiente', auto_match_iso: '2026-09-26' });
+  });
+  expect(relevantErrors(errors)).toEqual([]);
+});
