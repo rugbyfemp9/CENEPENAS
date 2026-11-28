@@ -1,0 +1,21 @@
+tests/e2e/galeria.spec.js
+  s_9e9d53f8626046::t_19346df1069558 60-84
+src/lib/url.js
+  s_9e9d53f8626046::t_71672c9da2b84a 3-5,8-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2b0f65e39327fdb9fccfc59e6a2e769f91328d71",
+  "prompts": {},
+  "sessions": {
+    "s_9e9d53f8626046": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b7e1c814-6da6-4f16-a429-9fe07b5dd199",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Laia MP <laiamogasp@gmail.com>"
+    }
+  }
+}
