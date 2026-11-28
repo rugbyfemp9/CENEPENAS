@@ -21,10 +21,21 @@ npm run test:functions  # tests de las funciones de Supabase (con Deno, vía npx
 Ojo: con `npm run dev` y `npm run preview` la web usa el **Supabase real**, así que lo
 que guardes ahí es de verdad. Los tests, en cambio, nunca tocan la base de datos real.
 
-Al fusionar en `main`, GitHub Actions compila y publica la web
-(`.github/workflows/deploy.yml`). Requisito, una sola vez: en el repositorio,
-Settings → Pages → Source: **GitHub Actions**. En cada pull request se compila y se
-pasan los tests (`.github/workflows/ci.yml`).
+Al fusionar en `main`, GitHub Actions (`.github/workflows/deploy.yml`) primero aplica
+a Supabase las migraciones nuevas de `supabase/migrations/` (`supabase db push`) y
+después compila y publica la web. Si la migración falla, la web no se publica. No hace
+falta pegar las migraciones a mano en el SQL Editor; basta con que estén en el PR.
+Las funciones de Supabase, en cambio, se siguen desplegando a mano.
+
+Requisitos, una sola vez, en el repositorio:
+- Settings → Pages → Source: **GitHub Actions**.
+- Settings → Secrets and variables → Actions → **New repository secret**
+  `SUPABASE_ACCESS_TOKEN`: un token de supabase.com → Account → Access Tokens, de la
+  cuenta dueña del proyecto.
+
+En cada pull request se compila y se pasan los tests (`.github/workflows/ci.yml`).
+Las migraciones tienen que poder aplicarse dos veces sin romper nada (`if not exists`,
+`drop policy if exists`...).
 
 ## Estructura
 
