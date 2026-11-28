@@ -82,7 +82,8 @@ export async function saveProfileEdits() {
   const rangoFinal = esJugadoraFinal ? rango : '';
   const posicionFinal = esJugadoraFinal ? posicion : '';
 
-  const editingSelf = !editProfile.targetId;
+  // Una admin que edita su propia fila desde Jugadoras también se edita a sí misma.
+  const editingSelf = !editProfile.targetId || editProfile.targetId === auth.userId;
   const targetId = editProfile.targetId || auth.userId;
 
   if (editingSelf) {
