@@ -1,0 +1,34 @@
+tests/e2e/eventos.spec.js
+  s_f1dedc784edd82::t_fc858a7d45ed54 578-607
+supabase/functions/_shared/reminders.js
+  s_f1dedc784edd82::t_3e4614fd0d542b 65,74-75
+src/features/asistencia/editor.svelte.js
+  s_f1dedc784edd82::t_3e4614fd0d542b 11,264-267
+supabase/functions/_shared/reminders.test.js
+  s_f1dedc784edd82::t_a82b03c96269c0 94-103
+supabase/functions/training-reminders/handler.test.ts
+  s_f1dedc784edd82::t_a82b03c96269c0 42-46,162-169
+  s_f1dedc784edd82::t_a8172fb2685b75 170-171
+src/features/asistencia/events.js
+  s_f1dedc784edd82::t_3e4614fd0d542b 110-120,177-182
+supabase/functions/training-reminders/handler.ts
+  s_f1dedc784edd82::t_3e4614fd0d542b 34
+supabase/migrations/20261128180000_att_events_cancelled.sql
+  s_f1dedc784edd82::t_3e4614fd0d542b 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8297334520385c02cea2b1d5b393f7abf2ae74de",
+  "prompts": {},
+  "sessions": {
+    "s_f1dedc784edd82": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "724d99cc-7260-48b5-bfe4-555fa88ad7c2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Laia MP <laiamogasp@gmail.com>"
+    }
+  }
+}
