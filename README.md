@@ -206,7 +206,7 @@ recordatorios de asistencia):
 2. Crear la etiqueta: `gh label create app-report --description "Reportado desde la app"`
 3. Guardar el token y desplegar:
    ```
-   supabase secrets set GITHUB_TOKEN=<token>
+   supabase secrets set GITHUB_TOKEN_ISSUES=<token>
    supabase db push
    supabase functions deploy report-problem
    ```

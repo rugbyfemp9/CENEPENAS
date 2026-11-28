@@ -84,7 +84,7 @@ function fakeBackends(db: Db, { github = 'ok' as 'ok' | 'down' } = {}) {
   return { fetchStub, issues };
 }
 
-const ENV = new Map(Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', GITHUB_TOKEN: 'gh-token' }));
+const ENV = new Map(Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: 'service-role-key', GITHUB_TOKEN_ISSUES: 'gh-token' }));
 
 async function run(db: Db, body: unknown, { jwt = 'julia-jwt', github = 'ok' as 'ok' | 'down', method = 'POST' } = {}) {
   const backends = fakeBackends(db, { github });

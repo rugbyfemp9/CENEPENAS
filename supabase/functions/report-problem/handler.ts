@@ -5,7 +5,7 @@
 // ../_shared/problem-report.js.
 //
 // Secretos (supabase secrets set ...):
-//   GITHUB_TOKEN  token "fine-grained" con acceso solo a este repositorio y el permiso
+//   GITHUB_TOKEN_ISSUES  token "fine-grained" con acceso solo a este repositorio y el permiso
 //                 Issues: Read and write.
 //   GITHUB_REPO   opcional, "dueña/repo" (por defecto rugbyfemp9/CENEPENAS).
 // SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY los pone Supabase solo.
@@ -29,8 +29,8 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
 async function openIssue(env: Env, title: string, body: string): Promise<{ number: number; html_url: string }> {
-  const token = env.get('GITHUB_TOKEN');
-  if (!token) throw new Error('Falta el secreto GITHUB_TOKEN');
+  const token = env.get('GITHUB_TOKEN_ISSUES');
+  if (!token) throw new Error('Falta el secreto GITHUB_TOKEN_ISSUES');
   const repo = env.get('GITHUB_REPO') || DEFAULT_REPO;
   const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
     method: 'POST',
