@@ -25,11 +25,11 @@ import { mountAt } from './lib/mount.js';
 import { installPush } from './lib/push.svelte.js';
 import { registerServiceWorker } from './lib/sw-register.js';
 import { refreshSession } from './lib/session.svelte.js';
-import { supabase } from './lib/supabase.js';
+import { supabase, openedFromRecoveryLink } from './lib/supabase.js';
 import { applyI18n } from './lib/i18n.svelte.js';
 import App from './shell/App.svelte';
 import { setSection, installHistory, watchSelectFocus } from './shell/navigation.svelte.js';
-import { onAuthenticated } from './shell/auth.svelte.js';
+import { onAuthenticated, showAuthView } from './shell/auth.svelte.js';
 import * as galeria from './features/galeria/index.js';
 import * as test from './features/test/index.js';
 import * as liga from './features/liga/index.js';
@@ -77,9 +77,15 @@ refreshSession();
 // ================= ARRANQUE =================
 applyI18n();
 
+// Enlace de "Recuperar contraseña": se pide la contraseña nueva antes de entrar.
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') showAuthView('newPassword');
+});
+
 // Si ya había una sesión abierta (recarga de página), entramos directos sin pedir login
+// (salvo si se abrió desde el enlace de recuperar contraseña: ver arriba).
 supabase.auth.getSession().then(({ data }) => {
-  if (data.session) {
+  if (data.session && !openedFromRecoveryLink) {
     onAuthenticated(data.session.user);
   }
 });

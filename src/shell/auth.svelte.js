@@ -44,6 +44,11 @@ export function authMessage(msg) {
 
 export const loginForm = $state({ email: '', password: '' });
 
+// "¿Has olvidado tu contraseña?" (email para el enlace) y la contraseña nueva que se
+// pide al abrir ese enlace.
+export const forgotForm = $state({ email: '', message: '', color: null });
+export const newPasswordForm = $state({ password: '', repeat: '', error: '' });
+
 export const registerForm = $state({
   email: '', password: '', nombre: '', apellido: '', mote: '', fecha_nacimiento: '',
   rol: '', rango: '', posicion: '', comision: '', licencia: '',
@@ -51,6 +56,10 @@ export const registerForm = $state({
 
 // Alterna entre el formulario de login y el de registro dentro del overlay de acceso
 export function showAuthView(view) {
+  if (view === 'forgot') {
+    forgotForm.email = loginForm.email.trim();
+    forgotForm.message = '';
+  }
   authUi.view = view;
   authUi.loginError = '';
   authUi.registerError = '';
@@ -157,6 +166,50 @@ export async function handleLogin() {
     authUi.loginError = error.message;
     return;
   }
+  onAuthenticated(data.user);
+}
+
+// ---- Recuperar contraseña ----
+// Supabase manda un email con un enlace que vuelve a esta misma página. El mensaje es
+// el mismo exista o no una cuenta con ese email (Supabase tampoco lo dice).
+export async function handleForgotPassword() {
+  const email = forgotForm.email.trim();
+  forgotForm.color = 'var(--bad)';
+  forgotForm.message = '';
+  if (!email) {
+    forgotForm.message = { key: 'auth.errEmailRequired' };
+    return;
+  }
+  const redirectTo = location.origin + location.pathname;
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) {
+    forgotForm.message = error.message;
+    return;
+  }
+  forgotForm.color = 'var(--ok)';
+  forgotForm.message = { key: 'auth.resetEmailSent' };
+}
+
+// Al abrir el enlace del email ya hay sesión (de recuperación): se guarda la
+// contraseña nueva y se entra en la app.
+export async function handleNewPassword() {
+  const { password, repeat } = newPasswordForm;
+  newPasswordForm.error = '';
+  if (!password || !repeat) {
+    newPasswordForm.error = { key: 'auth.errNewPasswordRequired' };
+    return;
+  }
+  if (password !== repeat) {
+    newPasswordForm.error = { key: 'auth.errPasswordsDontMatch' };
+    return;
+  }
+  const { data, error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    newPasswordForm.error = error.message;
+    return;
+  }
+  newPasswordForm.password = '';
+  newPasswordForm.repeat = '';
   onAuthenticated(data.user);
 }
 

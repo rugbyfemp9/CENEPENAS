@@ -205,7 +205,11 @@ export class FakeSupabase {
   auth(route, req, url) {
     const path = url.pathname;
     if (path.startsWith('/auth/v1/user')) {
-      if (req.method() === 'PUT') return this.json(route, this.currentUser);
+      if (req.method() === 'PUT') {
+        const body = req.postDataJSON() || {};
+        this.mutations.push({ kind: 'auth', action: 'updateUser', password: body.password });
+        return this.json(route, this.currentUser);
+      }
       return this.currentUser ? this.json(route, this.currentUser) : this.json(route, { message: 'no session' }, 401);
     }
     if (path.startsWith('/auth/v1/logout')) {
@@ -218,6 +222,13 @@ export class FakeSupabase {
       if (!user) return this.json(route, { error: 'invalid_grant', error_description: 'Invalid login credentials' }, 400);
       this.currentUser = user;
       return this.json(route, sessionFor(user, this.now));
+    }
+    // Password reset email. Like real Supabase, it answers 200 whether the email has
+    // an account or not.
+    if (path.startsWith('/auth/v1/recover')) {
+      const body = req.postDataJSON() || {};
+      this.mutations.push({ kind: 'auth', action: 'recover', email: body.email, redirectTo: url.searchParams.get('redirect_to') });
+      return this.json(route, {});
     }
     if (path.startsWith('/auth/v1/signup')) {
       const body = req.postDataJSON() || {};
