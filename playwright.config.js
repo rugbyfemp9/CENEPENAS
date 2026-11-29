@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { defineConfig } from '@playwright/test';
 
 // BASE_URL lets the same tests run against any server (e.g. an older checkout
@@ -5,7 +6,15 @@ import { defineConfig } from '@playwright/test';
 // served with `vite preview`.
 // The tests build and serve their own copy on a dedicated port (never reusing a
 // server that happens to be running, which could be serving an older build).
-const TEST_PORT = 4317;
+//
+// Several checkouts (git worktrees) of this repo run tests on the same machine,
+// so each one gets its own port, derived from the checkout folder: 4318–5117.
+// It is deterministic, so the runner and every worker process (which load this
+// file again) agree on it. It skips 4317 (the old fixed port, still used by
+// branches made before this change), 4173 and 5173 (vite preview/dev defaults).
+// E2E_PORT overrides it.
+const folderPort = 4318 + (createHash('sha256').update(import.meta.dirname).digest().readUInt32BE(0) % 800);
+const TEST_PORT = Number(process.env.E2E_PORT) || folderPort;
 const baseURL = process.env.BASE_URL || `http://localhost:${TEST_PORT}/`;
 
 export default defineConfig({
