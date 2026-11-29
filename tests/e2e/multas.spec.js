@@ -339,10 +339,9 @@ test('without any Comi Tesoreria member, paying marks the fine as paid at once',
 
   await expect.poll(() => fineWrites(backend)).toHaveLength(1);
   const [upd] = fineWrites(backend);
-  // NOTE: paid_at is set locally but never sent to Supabase (persistFineUpdate ignores
-  // it), so after a reload the history shows "—" instead of the payment date.
+  // paid_at is sent too, so after a reload the history still shows the payment date.
   expect(upd).toMatchObject({ method: 'UPDATE', filters: [['id', `eq.${fineId(1)}`]] });
-  expect(upd.body).toEqual({ status: 'pagada', paid_to_id: null });
+  expect(upd.body).toEqual({ status: 'pagada', paid_to_id: null, paid_at: '2026-09-25' });
 
   await expect.poll(() => treasuryWrites(backend)).toHaveLength(1);
   const [ins] = treasuryWrites(backend);
@@ -372,9 +371,8 @@ test('treasurer confirms a payment: the fine is paid and the income goes to the 
 
   await expect.poll(() => fineWrites(backend)).toHaveLength(1);
   const [upd] = fineWrites(backend);
-  // NOTE: paid_at is not persisted (only the status is sent).
   expect(upd).toMatchObject({ method: 'UPDATE', filters: [['id', `eq.${fineId(2)}`]] });
-  expect(upd.body).toEqual({ status: 'pagada' });
+  expect(upd.body).toEqual({ status: 'pagada', paid_at: '2026-09-25' });
 
   await expect.poll(() => treasuryWrites(backend)).toHaveLength(1);
   const [ins] = treasuryWrites(backend);
