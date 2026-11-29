@@ -14,6 +14,11 @@ import { SEASON, autoTrainingDates, autoTrainingId } from '../../../supabase/fun
 
 export const attEvents = [];
 
+// Entrenos automáticos cancelados (ver cancelAutoTrainingInStorage). No están en
+// attEvents: solo los enseña el calendario, a quien puede gestionar eventos, para
+// poder restaurarlos.
+export const cancelledAutoTrainings = [];
+
 // Evento abierto ahora mismo en el detalle de Asistencia, o null. Lo cambia también
 // "Tullidas" desde el banner de Inicio (src/features/tullidas). No es reactivo: el
 // detalle solo cambia al volver a pintarlo.
@@ -118,6 +123,13 @@ export async function cancelAutoTrainingInStorage(ev) {
   if (error) console.error('No se ha podido cancelar el entreno', error);
 }
 
+// Deshace la cancelación: la fila se queda (como un entreno automático editado) con
+// cancelled = false, y las respuestas que se habían conservado vuelven a contar.
+export async function restoreAutoTrainingInStorage(ev) {
+  const { error } = await supabase.from('att_events').upsert({ ...eventMetaForStorage(ev), cancelled: false });
+  if (error) console.error('No se ha podido restaurar el entreno', error);
+}
+
 export async function deleteEventFromStorage(eventId) {
   const { error: e1 } = await supabase.from('att_events').delete().eq('id', eventId);
   if (e1) console.error('No se ha podido borrar el evento', e1);
@@ -175,11 +187,19 @@ export async function loadSharedEventsFromStorage() {
 
   data.forEach((row) => {
     // Entreno automático cancelado (ver cancelAutoTrainingInStorage): fuera de la lista.
+    const cancelledIdx = cancelledAutoTrainings.findIndex((e) => e.id === row.id);
     if (row.cancelled) {
       const idx = attEvents.findIndex((e) => e.id === row.id);
       if (idx !== -1) attEvents.splice(idx, 1);
+      if (isAutoTrainingId(row.id)) {
+        const meta = eventFromStorageRow(row);
+        if (cancelledIdx !== -1) Object.assign(cancelledAutoTrainings[cancelledIdx], meta);
+        else cancelledAutoTrainings.push(withEmptyAttendance({ ...meta, comments: {} }));
+      }
       return;
     }
+    // Restaurado (desde otro dispositivo): deja de estar en la lista de cancelados.
+    if (cancelledIdx !== -1) cancelledAutoTrainings.splice(cancelledIdx, 1);
     const meta = eventFromStorageRow(row);
     const existing = attEvents.find((e) => e.id === meta.id);
     if (existing) {

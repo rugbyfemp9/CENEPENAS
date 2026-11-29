@@ -107,6 +107,7 @@
 .cal-chip.t-match{ background:var(--warn); }
 .cal-chip.t-birthday{ background:#C2578C; }
 .cal-chip.t-plan{ background:#7C5CD8; }
+.cal-chip.cancelled{ opacity:.45; text-decoration:line-through; }
 .cal-more{ font-size:9px; color:var(--text-muted); font-weight:600; padding:0 2px; flex-shrink:0; }
 
 .dot.t-training{ background:var(--sky); }

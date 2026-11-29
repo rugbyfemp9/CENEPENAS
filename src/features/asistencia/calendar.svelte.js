@@ -9,8 +9,9 @@ import { roster } from '../../lib/roster.js';
 import { displayName } from '../../lib/names.js';
 import { translate } from '../../lib/i18n.svelte.js';
 import { monthFullLabel, attEventIso, attEventType, formatIsoDate } from '../../lib/dates.js';
-import { attEvents } from './events.js';
-import { openEditEventModal, openDeleteEventConfirmFor } from './editor.svelte.js';
+import { canManageEvents } from '../../lib/permissions.js';
+import { attEvents, cancelledAutoTrainings } from './events.js';
+import { openEditEventModal, openDeleteEventConfirmFor, restoreCancelledTraining } from './editor.svelte.js';
 
 const t = (key) => translate(key);
 
@@ -46,6 +47,19 @@ function buildCalendarEvents() {
       meetTime: ev.meetTime, startTime: ev.startTime,
     });
   });
+  // Entrenos automáticos cancelados: solo para quien puede gestionar eventos, que los
+  // ve atenuados y los puede restaurar desde el popover.
+  if (canManageEvents()) {
+    cancelledAutoTrainings.forEach((ev) => {
+      list.push({
+        id: ev.id, cancelled: true,
+        iso: attEventIso(ev), label: ev.label, type: 'training',
+        place: ev.place || '',
+        placeMapsUrl: ev.placeMapsUrl || '',
+        meetTime: ev.meetTime, startTime: ev.startTime,
+      });
+    });
+  }
   getBirthdayEvents(calYear).forEach((b) => list.push(b));
   calPlans.forEach((p) => list.push({ iso: p.iso, label: p.label, type: 'plan', place: p.place, startTime: p.time }));
   calCustomEvents.forEach((c) => list.push({ iso: c.iso, label: c.label, type: 'plan', place: c.place, startTime: c.time }));
@@ -126,7 +140,7 @@ export function renderCalendarGrid() {
       chips: dayEvents.map((e) => {
         const chipId = 'chip' + (chipCounter++);
         calChipLookup[chipId] = e;
-        return { chipId, type: e.type, label: e.type === 'match' ? t('att.match') : e.label };
+        return { chipId, type: e.type, cancelled: !!e.cancelled, label: e.type === 'match' ? t('att.match') : e.label };
       }),
     });
   }
@@ -143,6 +157,8 @@ export const eventPopover = $state({
   title: null,
   meta: null,
   showActions: false,
+  // Entreno automático cancelado: en vez de Editar / Eliminar, solo "Restaurar".
+  cancelled: false,
 });
 
 // Evento que se está mostrando ahora mismo en el popover del calendario (null si es
@@ -154,9 +170,10 @@ export function openEventPopover(chipId) {
   if (!e) return;
 
   eventpopEventId = e.id || null;
+  eventPopover.cancelled = !!e.cancelled;
 
   eventPopover.date = formatIsoDate(e.iso);
-  eventPopover.typeText = calTypeLabel(e.type);
+  eventPopover.typeText = e.cancelled ? t('att.cancelledTraining') : calTypeLabel(e.type);
   eventPopover.typeClass = 'eventpop-type t-' + e.type;
   eventPopover.title = e.label;
   eventPopover.meta = {
@@ -181,6 +198,12 @@ export function editEventFromPopover() {
   const id = eventpopEventId;
   closeEventPopover();
   openEditEventModal(id);
+}
+export function restoreEventFromPopover() {
+  if (!eventpopEventId) return;
+  const id = eventpopEventId;
+  closeEventPopover();
+  restoreCancelledTraining(id);
 }
 export function deleteEventFromPopover() {
   if (!eventpopEventId) return;
