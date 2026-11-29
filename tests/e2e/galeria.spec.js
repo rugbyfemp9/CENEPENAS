@@ -57,6 +57,31 @@ test('album data from Supabase cannot inject HTML or javascript: links', async (
   expect(await page.evaluate(() => window.pwned)).toBeUndefined();
 });
 
+test('disguised javascript: and other-site links are dropped; normal links are kept', async ({ page }) => {
+  // The browser removes tabs and newlines anywhere in a URL, and control characters at
+  // the start, before it reads the scheme. "/\" and "\\" mean "//" (another site).
+  const bad = [
+    'java\tscript:window.pwned=1',
+    'java\nscript:window.pwned=1',
+    '\x01javascript:window.pwned=1',
+    '/\\evil.example',
+    '\\\\evil.example',
+    '/\t/evil.example',
+    '//evil.example',
+  ];
+  const good = ['https://photos.app.goo.gl/abc', 'HTTP://example.com/x', '/galeria', 'album.html?id=1'];
+  const albums = [...bad, ...good].map((url, i) => ({ id: `a${i}`, title: `A${i}`, url, cover: 'assets/img/1.jpg' }));
+  await setupApp(page, { seed: withGallery([{ id: 'x', label: 'T', cover: 'assets/img/1.jpg', albums }]) });
+  await openApp(page);
+  await goToSection(page, 'galeria');
+  await page.locator('.season-card').click();
+  const cards = page.locator('.album-card');
+  await expect(cards).toHaveCount(albums.length);
+  for (let i = 0; i < bad.length; i++) await expect(cards.nth(i)).not.toHaveAttribute('href', /.*/);
+  for (let i = 0; i < good.length; i++) await expect(cards.nth(bad.length + i)).toHaveAttribute('href', good[i]);
+  expect(await page.evaluate(() => window.pwned)).toBeUndefined();
+});
+
 test('Comi Xarxes adds an album; it is saved to Supabase', async ({ page }) => {
   const { backend } = await setupApp(page, { seed: withGallery([
     { id: '2025-2026', label: 'Temporada 2025/2026', cover: 'assets/img/rugby.jpg', albums: [] },
