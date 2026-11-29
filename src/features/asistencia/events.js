@@ -107,6 +107,17 @@ export async function saveEventToStorage(ev) {
   if (error) console.error('No se ha podido guardar el evento', error);
 }
 
+// Los entrenos automáticos (id auto-YYYY-MM-DD) no tienen fila que borrar: se vuelven
+// a generar en cada sesión. Para que eliminarlos se mantenga, se guardan en att_events
+// marcados como cancelados (cancelled = true): la app no los enseña y la función de
+// recordatorios no los avisa. Las respuestas de asistencia se conservan.
+export const isAutoTrainingId = (eventId) => String(eventId).startsWith('auto-');
+
+export async function cancelAutoTrainingInStorage(ev) {
+  const { error } = await supabase.from('att_events').upsert({ ...eventMetaForStorage(ev), cancelled: true });
+  if (error) console.error('No se ha podido cancelar el entreno', error);
+}
+
 export async function deleteEventFromStorage(eventId) {
   const { error: e1 } = await supabase.from('att_events').delete().eq('id', eventId);
   if (e1) console.error('No se ha podido borrar el evento', e1);
@@ -163,6 +174,12 @@ export async function loadSharedEventsFromStorage() {
   if (error || !data) return;
 
   data.forEach((row) => {
+    // Entreno automático cancelado (ver cancelAutoTrainingInStorage): fuera de la lista.
+    if (row.cancelled) {
+      const idx = attEvents.findIndex((e) => e.id === row.id);
+      if (idx !== -1) attEvents.splice(idx, 1);
+      return;
+    }
     const meta = eventFromStorageRow(row);
     const existing = attEvents.find((e) => e.id === meta.id);
     if (existing) {

@@ -1,0 +1,13 @@
+-- Asistencia: cancelar un entreno automático (lunes, miércoles y viernes).
+--
+-- Los entrenos automáticos no se guardan: la app y la función training-reminders los
+-- generan a partir de supabase/functions/_shared/season.js. Por eso, al eliminar uno,
+-- no había ninguna fila que borrar y el entreno volvía a salir al recargar (y se
+-- seguía mandando su recordatorio).
+--
+-- Ahora, al eliminar un entreno automático, la app guarda una fila en att_events con
+-- su id (auto-YYYY-MM-DD) y cancelled = true. La app no lo enseña y la función no lo
+-- avisa. Las respuestas de asistencia de ese entreno no se borran.
+--
+-- Se puede ejecutar más de una vez.
+alter table public.att_events add column if not exists cancelled boolean not null default false;

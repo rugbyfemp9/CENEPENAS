@@ -91,6 +91,16 @@ Deno.test('stored events: edited trainings, matches, meetings', () => {
   assertEquals(events[1].time, '09:00');
 });
 
+Deno.test('a cancelled training gets no reminder', () => {
+  const now = madridInstant('2026-10-04', '21:00'); // Sunday night: Monday's training is 23.5 h away
+  assertEquals(ids(remindableEvents([], now)), ['auto-2026-10-05']);
+  const cancelled = [{ id: 'auto-2026-10-05', type: 'training', label: 'Entreno', iso: '2026-10-05', start_time: '20:30h', meet_time: '', cancelled: true }];
+  assertEquals(ids(remindableEvents(cancelled, now)), []);
+  // Only that training: a cancelled match row hides only that match
+  const rows = [{ id: 'ce-match', type: 'match', label: 'Partit vs Santboi', iso: '2026-10-05', start_time: '11:30h', meet_time: '', cancelled: true }];
+  assertEquals(ids(remindableEvents(rows, now)), ['auto-2026-10-05']);
+});
+
 Deno.test('pickRecipients: only players with a device who have not answered and were not reminded', () => {
   const event = { id: 'auto-2026-10-05' };
   const other = { id: 'auto-2026-10-07' };

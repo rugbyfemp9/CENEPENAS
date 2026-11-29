@@ -8,6 +8,7 @@ import { weekdayFullLabel, formatShortDate, attEventIso, attEventType, autoMonth
 import {
   attEvents, attSelection, HOME_VENUE, buildMapsSearchUrl, generateCustomEventId,
   withEmptyAttendance, saveEventToStorage, deleteEventFromStorage,
+  isAutoTrainingId, cancelAutoTrainingInStorage,
 } from './events.js';
 import { renderEventList, renderEventDetail } from './asistencia.svelte.js';
 import { renderCalendarGrid } from './calendar.svelte.js';
@@ -260,8 +261,10 @@ export function closeDeleteEventConfirm() {
 export function confirmDeleteEvent() {
   if (!pendingDeleteEventId) return;
   const idx = attEvents.findIndex((e) => e.id === pendingDeleteEventId);
-  if (idx !== -1) attEvents.splice(idx, 1);
-  deleteEventFromStorage(pendingDeleteEventId);
+  const ev = idx !== -1 ? attEvents.splice(idx, 1)[0] : null;
+  // Un entreno automático no se borra: se guarda como cancelado (ver events.js).
+  if (ev && isAutoTrainingId(ev.id)) cancelAutoTrainingInStorage(ev);
+  else deleteEventFromStorage(pendingDeleteEventId);
 
   // Si estábamos viendo el detalle del evento borrado, volvemos a la lista de Asistencia.
   if (attSelection.currentEventId === pendingDeleteEventId) {

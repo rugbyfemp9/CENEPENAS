@@ -62,7 +62,7 @@ export function madridDate(ms) {
 
 // Entrenos automáticos de la temporada + eventos guardados en att_events (filas con
 // id, type, label, iso, start_time, meet_time). Una fila con el mismo id que un entreno
-// automático lo sustituye (es ese entreno editado), igual que en
+// automático lo sustituye (es ese entreno editado; con cancelled = true, está cancelado), igual que en
 // loadSharedEventsFromStorage() de la app. Devuelve los entrenos y partidos que empiezan
 // en (ahora, ahora + 25 h], con su instante de inicio en startsAt.
 export function remindableEvents(storedRows, nowMs) {
@@ -71,6 +71,8 @@ export function remindableEvents(storedRows, nowMs) {
     byId.set(autoTrainingId(iso), { id: autoTrainingId(iso), type: 'training', label: 'Entreno', iso, time: parseTime(SEASON.startTime) });
   }
   for (const row of storedRows || []) {
+    // Entreno automático cancelado en la app (o cualquier evento cancelado): sin aviso.
+    if (row.cancelled) { byId.delete(row.id); continue; }
     byId.set(row.id, {
       id: row.id, type: row.type, label: row.label || '', iso: row.iso,
       // Sin hora de inicio se usa la de convocatoria; sin ninguna, no se sabe cuándo avisar.
