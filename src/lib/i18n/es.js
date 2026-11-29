@@ -806,6 +806,8 @@ export const es = {
   'fines.noMatches': 'Sin coincidencias',
   'fines.alertSyncInsertError': 'La multa se ha guardado en la app, pero no se pudo sincronizar con Supabase: {error}',
   'fines.alertSyncUpdateError': 'El cambio se ha aplicado en la app, pero no se pudo sincronizar con Supabase: {error}',
+  'fines.alertConfirmPaymentError': 'No se ha podido confirmar el pago en Supabase: {error}. La multa sigue pendiente de confirmar.',
+  'fines.noFineUpdated': 'no se ha actualizado ninguna multa',
   'fines.onlyTreasuryUndo': 'Solo Comi Tesoreria puede deshacer una multa.',
   'fines.undoConfirm': '¿Deshacer esta multa? Se eliminará por completo.',
   'fines.undoError': 'No se ha podido deshacer la multa en Supabase: {error}',
