@@ -130,6 +130,16 @@ en memoria (`tests/e2e/support/fake-supabase.js`, con los datos de
 sección, que describe lo que se ve y lo que se guarda en Supabase; los `// NOTE:` marcan
 comportamientos raros que se han dejado tal cual a propósito.
 
+Cada copia del repositorio (cada `git worktree`) sirve los tests en su propio puerto, que
+sale de la ruta de la carpeta (entre 4318 y 5117). Así, varias copias pueden pasar los
+tests a la vez en la misma máquina sin pisarse. Si el puerto ya está ocupado, Playwright
+falla con «is already used» en lugar de probar la web de otra copia; en ese caso se puede
+elegir otro puerto con `E2E_PORT`:
+
+```
+E2E_PORT=4999 npx playwright test
+```
+
 Para comprobar que un cambio no altera nada visualmente, se pueden comparar capturas de
 todas las pantallas antes y después:
 
