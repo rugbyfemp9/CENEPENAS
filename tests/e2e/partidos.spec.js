@@ -430,6 +430,71 @@ test('Comi Tesoreria reopens a saved "Lista"; changing ✕ to ✓ removes the au
   expect(relevantErrors(errors)).toEqual([]);
 });
 
+// Paula Vidal: jugadora, Comi Tercer Temps (can also reopen a saved roll call).
+const PAULA = authUser(IDS.paula, 'paula@cnpenas.test');
+
+test('"Lista" saves the own mark under the real id, so the next treasurer does not inherit it', async ({ browser }) => {
+  // 1) Carla (Comi Tesoreria) marks herself ✕ and saves.
+  const ctxA = await browser.newContext();
+  const pageA = await ctxA.newPage();
+  const a = await setupApp(pageA, { user: CARLA, seed: gameDaySeed() });
+  await openAppReady(pageA);
+  await openRollCallAfterDetail(pageA);
+  const rowA = (name) => rollcallRows(pageA).filter({ hasText: name });
+  await rowA('Carla').getByRole('button', { name: 'Falta o llega tarde' }).click();
+  await rollcallModal(pageA).getByRole('button', { name: 'Guardar' }).click();
+  await expect(rollcallModal(pageA)).not.toHaveClass(/active/);
+  await expect.poll(() => writesTo(a.backend, 'matchday_rollcall').length).toBe(1);
+  expect(writesTo(a.backend, 'fines')).toEqual([
+    expect.objectContaining({ method: 'INSERT', body: [expect.objectContaining({ player_id: IDS.carla, reason_id: 'retraso', auto_match_iso: '2026-09-25' })] }),
+  ]);
+  expect(writesTo(a.backend, 'matchday_rollcall')[0].body[0].marks).toEqual({ [IDS.carla]: 'x' });
+  expect(relevantErrors(a.errors)).toEqual([]);
+  await ctxA.close();
+
+  // 2) Later Paula (Comi Tercer Temps) opens the same Lista, with what Carla stored.
+  const ctxB = await browser.newContext();
+  const pageB = await ctxB.newPage();
+  const b = await setupApp(pageB, { user: PAULA, seed: a.backend.db });
+  await openAppReady(pageB);
+  await openRollCallAfterDetail(pageB);
+  const rowB = (name) => rollcallRows(pageB).filter({ hasText: name });
+  // Carla's ✕ is shown on Carla, not on Paula.
+  await expect(rowB('Carla').locator('button.x')).toHaveClass(/is-active/);
+  await expect(rowB('Paula').locator('button.x')).not.toHaveClass(/is-active/);
+  await expect(pageB.locator('#rollcall-summary')).toHaveText('1 de 4 marcadas');
+
+  // Saving without changes: Paula gets no fine and Carla keeps hers.
+  await rollcallModal(pageB).getByRole('button', { name: 'Guardar' }).click();
+  await expect(rollcallModal(pageB)).not.toHaveClass(/active/);
+  await expect.poll(() => writesTo(b.backend, 'matchday_rollcall').length).toBe(1);
+  expect(writesTo(b.backend, 'fines')).toEqual([]);
+  expect(writesTo(b.backend, 'matchday_rollcall')[0].body[0].marks).toEqual({ [IDS.carla]: 'x' });
+  expect(relevantErrors(b.errors)).toEqual([]);
+  await ctxB.close();
+});
+
+test('"Lista": an old row with a "me" key is not applied to whoever opens it', async ({ page }) => {
+  // Saved before the fix: nobody knows whose mark "me" is.
+  const s = gameDaySeed((x) => {
+    x.matchday_rollcall.push({ match_id: 'ce1', marks: { me: 'x', [IDS.marta]: 'v' }, saved_at: '2026-09-25T08:00:00Z', updated_at: '2026-09-25T08:00:00Z' });
+  });
+  const { backend, errors } = await setupApp(page, { user: CARLA, seed: s });
+  await openAppReady(page);
+  await openRollCallAfterDetail(page);
+  const row = (name) => rollcallRows(page).filter({ hasText: name });
+  await expect(row('Carla').locator('button.x')).not.toHaveClass(/is-active/);
+  await expect(row('Rovi').locator('button.v')).toHaveClass(/is-active/);
+  await expect(page.locator('#rollcall-summary')).toHaveText('1 de 4 marcadas');
+
+  await rollcallModal(page).getByRole('button', { name: 'Guardar' }).click();
+  await expect(rollcallModal(page)).not.toHaveClass(/active/);
+  await expect.poll(() => writesTo(backend, 'matchday_rollcall').length).toBe(1);
+  expect(writesTo(backend, 'fines')).toEqual([]);
+  expect(writesTo(backend, 'matchday_rollcall')[0].body[0].marks).toEqual({ [IDS.marta]: 'v' });
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
 // ---------------------------------------------------------------------------
 // Vestuario → Partidos
 // ---------------------------------------------------------------------------

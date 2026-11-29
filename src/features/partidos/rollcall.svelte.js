@@ -3,7 +3,7 @@
 // es la "foto" que guarda renderRollCallList() en rollcall.view. El roster sigue en el
 // código antiguo: Jugadoras/Perfil llaman a renderRollCallList() al recargarlo.
 import { supabase } from '../../lib/supabase.js';
-import { toRemotePlayerId } from '../../lib/session.svelte.js';
+import { toRemotePlayerId, auth } from '../../lib/session.svelte.js';
 import { rosterById } from '../../lib/roster.js';
 import { displayName, initials } from '../../lib/names.js';
 import { attEvents } from '../asistencia/events.js';
@@ -24,6 +24,29 @@ export const rollcall = $state({
 let matchdayRollCall = {}; // { matchId: { playerId: 'v' | 'x' } } — estado en memoria mientras se edita
 let matchdayRollCallSavedAt = {}; // { matchId: isoString | null } — se rellena al cargar desde Supabase
 let rollCallMatchId = null;
+
+// En Supabase las marcas van con el id real de cada jugadora (auth.users), nunca con
+// 'me': 'me' es solo quien tiene la app abierta, y para la siguiente que abra la Lista
+// sería ella. Al cargar, el id real propio vuelve a ser 'me' (como en el roster).
+// Filas guardadas antes de este arreglo pueden tener una clave 'me': no se sabe de
+// quién era, así que se descarta (no se aplica a quien abre la Lista).
+function marksFromRemote(remote) {
+  const local = {};
+  for (const [id, mark] of Object.entries(remote || {})) {
+    if (id === 'me') continue;
+    local[id === auth.userId ? 'me' : id] = mark;
+  }
+  return local;
+}
+
+function marksToRemote(local) {
+  const remote = {};
+  for (const [id, mark] of Object.entries(local)) {
+    if (mark === undefined) continue;
+    remote[toRemotePlayerId(id)] = mark;
+  }
+  return remote;
+}
 
 // Trae el estado guardado de la Lista para el próximo partido. Si ya se guardó una vez
 // (saved_at con valor) y quien abre no es Comi Tesoreria, se bloquea: no se puede volver
@@ -48,7 +71,7 @@ export async function openRollCallModal() {
     return;
   }
 
-  matchdayRollCall[rollCallMatchId] = (data && data.marks) ? { ...data.marks } : {};
+  matchdayRollCall[rollCallMatchId] = marksFromRemote(data && data.marks);
   renderRollCallList();
   rollcall.open = true;
 }
@@ -163,7 +186,7 @@ export async function saveRollCall() {
 
   const { error } = await supabase.from('matchday_rollcall').upsert({
     match_id: rollCallMatchId,
-    marks: state,
+    marks: marksToRemote(state),
     saved_at: savedAt,
     updated_at: new Date().toISOString(),
   });
