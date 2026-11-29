@@ -8,8 +8,9 @@ import { weekdayFullLabel, formatShortDate, attEventIso, attEventType, autoMonth
 import {
   attEvents, attSelection, HOME_VENUE, buildMapsSearchUrl, generateCustomEventId,
   withEmptyAttendance, saveEventToStorage, deleteEventFromStorage,
-  isAutoTrainingId, cancelAutoTrainingInStorage,
+  isAutoTrainingId, cancelAutoTrainingInStorage, cancelledAutoTrainings, restoreAutoTrainingInStorage,
 } from './events.js';
+import { loadMyAttendanceFromStorage } from './attendance.svelte.js';
 import { renderEventList, renderEventDetail } from './asistencia.svelte.js';
 import { renderCalendarGrid } from './calendar.svelte.js';
 import { renderThirdTime } from '../tercer-tiempo/tercer-tiempo.svelte.js';
@@ -263,8 +264,10 @@ export function confirmDeleteEvent() {
   const idx = attEvents.findIndex((e) => e.id === pendingDeleteEventId);
   const ev = idx !== -1 ? attEvents.splice(idx, 1)[0] : null;
   // Un entreno automático no se borra: se guarda como cancelado (ver events.js).
-  if (ev && isAutoTrainingId(ev.id)) cancelAutoTrainingInStorage(ev);
-  else deleteEventFromStorage(pendingDeleteEventId);
+  if (ev && isAutoTrainingId(ev.id)) {
+    cancelAutoTrainingInStorage(ev);
+    cancelledAutoTrainings.push(ev);
+  } else deleteEventFromStorage(pendingDeleteEventId);
 
   // Si estábamos viendo el detalle del evento borrado, volvemos a la lista de Asistencia.
   if (attSelection.currentEventId === pendingDeleteEventId) {
@@ -281,6 +284,24 @@ export function confirmDeleteEvent() {
   renderThirdTime();
   renderNextMatchBanner();
   initFantasy();
+}
+
+// ---- Restaurar un entreno automático cancelado (desde el popover del calendario) ----
+export async function restoreCancelledTraining(eventId) {
+  const idx = cancelledAutoTrainings.findIndex((e) => e.id === eventId);
+  if (idx === -1) return;
+  const [ev] = cancelledAutoTrainings.splice(idx, 1);
+  attEvents.push(ev);
+  renderEventList();
+  renderCalendarGrid();
+  renderNextMatchBanner();
+  initFantasy();
+
+  await restoreAutoTrainingInStorage(ev);
+  // Mi respuesta se conservó en Supabase: que vuelva a verse en la lista. Las del resto
+  // se cargan al abrir el detalle, como en cualquier otro evento.
+  await loadMyAttendanceFromStorage();
+  renderEventList();
 }
 
 // Al cambiar de idioma (antes setLang()): applyI18n() devolvía el título del modal y

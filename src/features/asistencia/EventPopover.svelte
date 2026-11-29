@@ -4,7 +4,7 @@
   import { t } from '../../lib/i18n.svelte.js';
   import { safeUrl } from '../../lib/url.js';
   import {
-    eventPopover as p, closeEventPopover, editEventFromPopover, deleteEventFromPopover,
+    eventPopover as p, closeEventPopover, editEventFromPopover, deleteEventFromPopover, restoreEventFromPopover,
   } from './calendar.svelte.js';
 </script>
 
@@ -19,7 +19,11 @@
   </div>
   <div class="eventpop-meta" id="eventpop-meta">{#if p.meta}{#if p.meta.place}{#if p.meta.placeMapsUrl}<div class="eventpop-meta-line">📍 <a class="att-detail-location-link" href={safeUrl(p.meta.placeMapsUrl)} target="_blank" rel="noopener">{p.meta.place}</a></div>{:else}<div class="eventpop-meta-line">📍 {p.meta.place}</div>{/if}{/if}{#if p.meta.meet || p.meta.start}<div class="eventpop-meta-line eventpop-meta-times">{#if p.meta.meet}<span>{p.meta.meet}</span>{/if}{#if p.meta.start}<span>{p.meta.start}</span>{/if}</div>{/if}{/if}</div>
   <div class="eventpop-actions" id="eventpop-actions" style:display={p.meta ? (p.showActions ? 'flex' : 'none') : null}>
-    <button class="btn-ghost" onclick={editEventFromPopover}>{t('att.edit')}</button>
-    <button class="btn-danger" onclick={deleteEventFromPopover}>{t('att.delete')}</button>
+    {#if p.cancelled}
+      <button class="btn-ghost" onclick={restoreEventFromPopover}>{t('att.restore')}</button>
+    {:else}
+      <button class="btn-ghost" onclick={editEventFromPopover}>{t('att.edit')}</button>
+      <button class="btn-danger" onclick={deleteEventFromPopover}>{t('att.delete')}</button>
+    {/if}
   </div>
 </Modal>

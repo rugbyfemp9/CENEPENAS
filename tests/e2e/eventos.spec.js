@@ -601,7 +601,80 @@ test('deleting an automatic training cancels it: it stays hidden after a reload 
   await expect(cardOf(page, 'Entreno', 'Miércoles 30/09/26')).toHaveCount(0);
   await calendarToSeptember(page);
   await expect(calDay(page, 28).locator('.cal-chip')).toHaveText(['Entreno']);
+  // A manager (here the admin) still sees it in the calendar, as a cancelled chip, so it
+  // can be restored (see the next test).
+  await expect(calDay(page, 30).locator('.cal-chip.cancelled')).toHaveText(['Entreno']);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+// A seed where the automatic training of Wednesday 30/09 was cancelled (PR #53) and
+// Marta "Rovi" had already said yes to it.
+function seedWithCancelledTraining() {
+  const id = 'auto-2026-09-30';
+  const customSeed = structuredClone(seed);
+  customSeed.att_events.push({
+    id, type: 'training', label: 'Entreno', date: 30, month: 'Sep', iso: '2026-09-30',
+    when_text: 'Miércoles 30/09/26 · CEM Mar Bella · 20:30 - 22:00h', place: 'CEM Mar Bella',
+    place_maps_url: HOME_MAPS, is_home: true, meet_time: '20:15h', start_time: '20:30h', end_time: '22:00h',
+    intensity: null, cancelled: true,
+  });
+  customSeed.att_attendance.push({ event_id: id, user_id: IDS.marta, status: 'yes', comment: '', updated_at: '2026-09-24T19:00:00Z' });
+  return { id, customSeed };
+}
+
+test('a manager sees a cancelled automatic training in the calendar and restores it with its answers', async ({ page }) => {
+  const { id, customSeed } = seedWithCancelledTraining();
+  const { backend, errors } = await openAsistencia(page, { seed: customSeed });
+  await expect(cardOf(page, 'Entreno', 'Miércoles 30/09/26')).toHaveCount(0);
+
+  // In the calendar, the cancelled training is a dimmed, struck-through chip.
+  await calendarToSeptember(page);
+  const chip = calDay(page, 30).locator('.cal-chip');
+  await expect(chip).toHaveText(['Entreno']);
+  await expect(chip).toHaveClass(/cancelled/);
+  await expect(calDay(page, 28).locator('.cal-chip')).not.toHaveClass(/cancelled/);
+
+  // Its popover says it is cancelled and offers only "Restaurar".
+  await chip.click();
+  const pop = popover(page);
+  await expect(pop).toHaveClass(/active/);
+  await expect(pop.locator('#eventpop-type')).toHaveText('Entreno cancelado');
+  await expect(pop.getByRole('button', { name: 'Editar' })).toBeHidden();
+  await expect(pop.getByRole('button', { name: 'Eliminar' })).toBeHidden();
+  await pop.getByRole('button', { name: 'Restaurar' }).click();
+  await expect(pop).not.toHaveClass(/active/);
+
+  // The row is kept with cancelled = false (an upsert), and the answers are untouched.
+  await expect.poll(() => backend.db.att_events.find((e) => e.id === id)?.cancelled).toBe(false);
+  expect(eventWrites(backend).map(({ method }) => method)).toEqual(['UPSERT']);
+  expect(backend.db.att_events.find((e) => e.id === id)).toMatchObject({ type: 'training', iso: '2026-09-30', label: 'Entreno' });
+  expect(backend.db.att_attendance.filter((a) => a.event_id === id)).toHaveLength(1);
+
+  // The chip is a normal training chip again, and the training is back in Asistencia.
+  await expect(calDay(page, 30).locator('.cal-chip')).toHaveText(['Entreno']);
+  await expect(calDay(page, 30).locator('.cal-chip')).not.toHaveClass(/cancelled/);
+  await calModal(page).locator('.modal-close').click();
+  await expect(cardOf(page, 'Entreno', 'Miércoles 30/09/26')).toHaveCount(1);
+
+  // After a reload it is still back, with the answer that was kept.
+  await page.reload();
+  await openAppReady(page);
+  await goToSection(page, 'asistencia');
+  await cardOf(page, 'Entreno', 'Miércoles 30/09/26').click();
+  await expect(page.locator('.att-tabs button').first()).toHaveText(/^Sí\s+1/);
+  await expect(page.locator('#sec-asistencia-detalle')).toContainText('Rovi');
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+test('a plain player does not see a cancelled automatic training in the calendar', async ({ page }) => {
+  const { customSeed } = seedWithCancelledTraining();
+  const { backend, errors } = await openAsistencia(page, { seed: customSeed, user: USERS.player });
+  await expect(cardOf(page, 'Entreno', 'Miércoles 30/09/26')).toHaveCount(0);
+  await calendarToSeptember(page);
   await expect(calDay(page, 30).locator('.cal-chip')).toHaveCount(0);
+  await expect(page.locator('#cal-grid .cal-chip.cancelled')).toHaveCount(0);
+  await expect(popover(page).getByRole('button', { name: 'Restaurar' })).toHaveCount(0);
+  expect(eventWrites(backend)).toEqual([]);
   expect(relevantErrors(errors)).toEqual([]);
 });
 

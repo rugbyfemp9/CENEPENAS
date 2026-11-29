@@ -58,7 +58,7 @@
             <div class="cal-day" class:today={day.today}>
               <div class="num">{day.d}</div>
               {#each day.chips as chip}
-                <button class="cal-chip t-{chip.type}" onclick={() => openEventPopover(chip.chipId)}>{chip.label}</button>
+                <button class="cal-chip t-{chip.type}" class:cancelled={chip.cancelled} title={chip.cancelled ? t('att.cancelledTraining') : null} onclick={() => openEventPopover(chip.chipId)}>{chip.label}</button>
               {/each}
             </div>
           {/each}

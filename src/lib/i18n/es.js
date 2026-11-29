@@ -432,6 +432,8 @@ export const es = {
   'att.tullidesEmpty': 'Nadie se ha apuntado todavía.',
   'att.edit': 'Editar',
   'att.delete': 'Eliminar',
+  'att.cancelledTraining': 'Entreno cancelado',
+  'att.restore': 'Restaurar',
   'att.addComment': '+ Comentario',
   'att.forwards': 'Delanteras',
   'att.noPositionAssigned': 'Sin posición asignada',

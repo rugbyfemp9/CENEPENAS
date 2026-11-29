@@ -431,6 +431,8 @@ export const ca = {
   'att.tullidesEmpty': 'Encara ningú s\'ha apuntat.',
   'att.edit': 'Editar',
   'att.delete': 'Eliminar',
+  'att.cancelledTraining': 'Entrenament cancel·lat',
+  'att.restore': 'Restaurar',
   'att.addComment': '+ Comentari',
   'att.forwards': 'Davanteres',
   'att.noPositionAssigned': 'Sense posició assignada',
