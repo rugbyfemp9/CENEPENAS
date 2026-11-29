@@ -281,13 +281,14 @@ test('Comi Tercer Temps member edits the table inline, deletes a movement and sa
   await expect(r.locator('input')).toHaveCount(0);
   await expect(r.locator('.col-amount')).toHaveText(['−40,00 €', '+150,00 €', '+72,30 €']);
 
-  await expect.poll(() => writesTo(backend, 'tercer_treasury_entries')).toHaveLength(2);
-  const upsert = writesTo(backend, 'tercer_treasury_entries')[1];
-  expect(upsert.method).toBe('UPSERT');
-  expect([...upsert.body].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
-    { id: entryId(1), iso: '2026-09-12', concept: 'Barra vs Tarragona', type: 'ingreso', amount: 150, responsible_id: IDS.paula },
-    { id: entryId(3), iso: '2026-09-11', concept: 'Compra bebidas Mercadona', type: 'ingreso', amount: 72.3, responsible_id: IDS.paula },
-    { id: entryId(4), iso: '2026-09-18', concept: 'Hielo y vasos', type: 'gasto', amount: 40, responsible_id: null },
+  // Only the touched columns of the touched movements, with UPDATE (never re-creating one).
+  await expect.poll(() => writesTo(backend, 'tercer_treasury_entries')).toHaveLength(4);
+  const updates = writesTo(backend, 'tercer_treasury_entries').slice(1);
+  expect(updates.every((w) => w.method === 'UPDATE')).toBe(true);
+  expect(updates.map((w) => ({ filters: w.filters, body: w.body })).sort((a, b) => a.filters[0][1].localeCompare(b.filters[0][1]))).toEqual([
+    { filters: [['id', `eq.${entryId(1)}`]], body: { concept: 'Barra vs Tarragona' } },
+    { filters: [['id', `eq.${entryId(3)}`]], body: { type: 'ingreso' } },
+    { filters: [['id', `eq.${entryId(4)}`]], body: { amount: 40 } },
   ]);
   expect(relevantErrors(errors)).toEqual([]);
 });

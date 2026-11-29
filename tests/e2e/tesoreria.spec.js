@@ -183,7 +183,7 @@ test('Comi Tesoreria member: adding an expense saves it and updates balance and 
   expect(relevantErrors(errors)).toEqual([]);
 });
 
-test('Comi Tesoreria member: edit mode edits cells inline and saves everything on "Hecho"', async ({ page }) => {
+test('Comi Tesoreria member: edit mode edits cells inline and saves only the changes on "Hecho"', async ({ page }) => {
   const { backend, errors } = await openTreasury(page, { user: CARLA });
   await page.locator('#treasury-edit-btn').click();
   await expect(page.locator('#treasury-edit-btn')).toHaveClass(/active/);
@@ -216,17 +216,86 @@ test('Comi Tesoreria member: edit mode edits cells inline and saves everything o
   await expect(r.locator('.col-amount')).toHaveText(['+1200,00 €', '+185,50 €', '+14,00 €', '+360,00 €', '−500,00 €']);
   await expect(r.nth(2).locator('.col-concept')).toContainText('Multas cobradas septiembre');
 
-  await expect.poll(() => writesTo(backend, 'treasury_entries')).toHaveLength(1);
-  const [upsert] = writesTo(backend, 'treasury_entries');
-  expect(upsert.method).toBe('UPSERT');
-  expect([...upsert.body].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
-    { id: entryId(1), iso: '2026-09-30', concept: 'Subvención municipal temporada 26/27', type: 'ingreso', amount: 1200, responsible_id: null },
-    { id: entryId(2), iso: '2026-09-10', concept: 'Cuotas de temporada (3 jugadoras)', type: 'ingreso', amount: 360, responsible_id: IDS.carla },
-    { id: entryId(3), iso: '2026-09-15', concept: 'Multas cobradas septiembre', type: 'ingreso', amount: 14, responsible_id: IDS.carla },
-    { id: entryId(4), iso: '2026-09-05', concept: 'Inscripción federación', type: 'gasto', amount: 500, responsible_id: null },
-    { id: entryId(5), iso: '2026-09-18', concept: 'Balones y conos de entreno', type: 'ingreso', amount: 185.5, responsible_id: IDS.jordi },
+  // One UPDATE per edited movement, with only the columns that were touched.
+  // "Cuotas de temporada" (entry 2) was not touched, so it is not written.
+  await expect.poll(() => writesTo(backend, 'treasury_entries')).toHaveLength(4);
+  const writes = writesTo(backend, 'treasury_entries');
+  expect(writes.every((w) => w.method === 'UPDATE')).toBe(true);
+  expect(writes.map((w) => ({ filters: w.filters, body: w.body })).sort((a, b) => a.filters[0][1].localeCompare(b.filters[0][1]))).toEqual([
+    { filters: [['id', `eq.${entryId(1)}`]], body: { iso: '2026-09-30' } },
+    { filters: [['id', `eq.${entryId(3)}`]], body: { concept: 'Multas cobradas septiembre' } },
+    { filters: [['id', `eq.${entryId(4)}`]], body: { amount: 500 } },
+    { filters: [['id', `eq.${entryId(5)}`]], body: { type: 'ingreso' } },
   ]);
   expect(relevantErrors(errors)).toEqual([]);
+});
+
+test('Comi Tesoreria member: "Hecho" without changes writes nothing', async ({ page }) => {
+  const { backend, errors } = await openTreasury(page, { user: CARLA });
+  await page.locator('#treasury-edit-btn').click();
+  await page.locator('#treasury-edit-btn').click();
+  await expect(page.locator('#treasury-edit-btn-label')).toHaveText('Editar');
+  await page.waitForTimeout(300);
+  expect(writesTo(backend, 'treasury_entries')).toEqual([]);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+test('Comi Tesoreria member: "Hecho" does not bring back or overwrite movements changed on another device', async ({ page }) => {
+  const { backend, errors } = await openTreasury(page, { user: CARLA });
+  const messages = [];
+  page.on('dialog', (d) => messages.push(d.message()));
+  await page.locator('#treasury-edit-btn').click();
+  const r = rows(page);
+  // Rows newest first: 0 = entry 5, 1 = entry 3, 2 = entry 2, 3 = entry 4, 4 = entry 1.
+  await r.nth(1).locator('input[type="text"]').fill('Multas cobradas septiembre');
+  await r.nth(3).locator('input[type="number"]').fill('500');
+
+  // Meanwhile, on another device: entry 4 is deleted and entry 2's amount is corrected.
+  backend.db.treasury_entries = backend.db.treasury_entries.filter((e) => e.id !== entryId(4));
+  backend.db.treasury_entries.find((e) => e.id === entryId(2)).amount = 390;
+
+  await page.locator('#treasury-edit-btn').click();
+  await expect.poll(() => messages).toEqual(['Algún movimiento que has editado ya se había borrado desde otro dispositivo, así que no se ha guardado.']);
+  const writes = writesTo(backend, 'treasury_entries');
+  expect(writes.map((w) => w.method)).toEqual(['UPDATE', 'UPDATE']);
+
+  const db = Object.fromEntries(backend.db.treasury_entries.map((e) => [e.id, e]));
+  expect(Object.keys(db).sort()).toEqual([entryId(1), entryId(2), entryId(3), entryId(5)]);
+  expect(db[entryId(2)].amount).toBe(390);
+  expect(db[entryId(3)].concept).toBe('Multas cobradas septiembre');
+  // The deleted movement also leaves the local table.
+  await expect(r).toHaveCount(4);
+  await expect(r.locator('.col-concept')).not.toContainText(['Inscripción federación']);
+  expect(relevantErrors(errors)).toEqual([]);
+});
+
+test('Comi Tesoreria member: a failed save on "Hecho" shows a message and is retried on the next "Hecho"', async ({ page }) => {
+  const { backend, errors } = await openTreasury(page, { user: CARLA });
+  const messages = [];
+  page.on('dialog', (d) => messages.push(d.message()));
+  let fail = true;
+  await page.route(/\/rest\/v1\/treasury_entries/, (route) => (fail && route.request().method() === 'PATCH'
+    ? route.fulfill({ status: 400, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify({ message: 'boom' }) })
+    : route.fallback()));
+
+  await page.locator('#treasury-edit-btn').click();
+  await rows(page).nth(1).locator('input[type="text"]').fill('Multas cobradas septiembre');
+  // A cleared date is not saved: the movement keeps its date.
+  await rows(page).nth(0).locator('input[type="date"]').fill('');
+  await page.locator('#treasury-edit-btn').click();
+  await expect.poll(() => messages).toEqual(['No se han podido guardar los cambios. Pulsa Editar y Hecho para intentarlo de nuevo.']);
+  await expect(rows(page).nth(0).locator('.col-date')).toHaveText('18/09/26');
+  expect(backend.db.treasury_entries.find((e) => e.id === entryId(3)).concept).toBe('Multas cobradas');
+
+  fail = false;
+  await page.locator('#treasury-edit-btn').click();
+  await page.locator('#treasury-edit-btn').click();
+  await expect.poll(() => backend.db.treasury_entries.find((e) => e.id === entryId(3)).concept).toBe('Multas cobradas septiembre');
+  const writes = writesTo(backend, 'treasury_entries');
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).toMatchObject({ method: 'UPDATE', filters: [['id', `eq.${entryId(3)}`]], body: { concept: 'Multas cobradas septiembre' } });
+  expect(messages).toHaveLength(1);
+  expect(relevantErrors(errors).filter((e) => !/No se pudo guardar la tesorería|400/.test(e))).toEqual([]);
 });
 
 test('Comi Tesoreria member: deleting a movement asks for confirmation', async ({ page }) => {
