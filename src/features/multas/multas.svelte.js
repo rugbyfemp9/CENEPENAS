@@ -168,6 +168,7 @@ async function persistFineUpdate(fineId, patch) {
   if ('paidToId' in patch) remotePatch.paid_to_id = patch.paidToId ? toRemotePlayerId(patch.paidToId) : null;
   if ('playerId' in patch) remotePatch.player_id = toRemotePlayerId(patch.playerId);
   if ('reasonId' in patch) remotePatch.reason_id = patch.reasonId;
+  if ('paidAt' in patch) remotePatch.paid_at = patch.paidAt || null;
 
   const { error } = await supabase.from('fines').update(remotePatch).eq('id', fineId);
   if (error) {
@@ -413,10 +414,9 @@ export function confirmPayFine(selectedValue) {
 
   // No hay nadie en Comi Tesoreria a quien pedirle confirmación: se da el pago
   // por bueno directamente, como antes.
-  // NOTA: paid_at solo se guarda en local (persistFineUpdate no lo envía a Supabase).
   f.status = 'pagada';
   f.paidAt = todayLocalIso();
-  persistFineUpdate(f.id, { status: 'pagada', paidToId: null, paid_at: f.paidAt });
+  persistFineUpdate(f.id, { status: 'pagada', paidToId: null, paidAt: f.paidAt });
   treasury.addEntry({
     iso: todayLocalIso(),
     concept: paidConcept(f),
@@ -447,7 +447,7 @@ export async function respondFineConfirmation(fineId, accepted) {
     renderMyFinesSummary();
     renderFinesTable();
 
-    const { data, error } = await supabase.from('fines').update({ status: 'pagada' }).eq('id', f.id).select('id');
+    const { data, error } = await supabase.from('fines').update({ status: 'pagada', paid_at: f.paidAt }).eq('id', f.id).select('id');
     if (error || !data?.length) {
       f.status = before.status;
       f.paidAt = before.paidAt;
